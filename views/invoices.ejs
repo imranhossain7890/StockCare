@@ -1,0 +1,98 @@
+<%- include('partials/header', {title:'Invoices'}) %>
+<h2>Invoices</h2>
+<p class="hint">Find any invoice, receipt or statement, new or old, and print it. All documents carry the Rain Online name.</p>
+<div class="camrow" id="itabs" style="margin-bottom:10px"></div>
+<div class="card">
+  <div class="row">
+    <div style="flex:2"><label id="iqlabel">Search</label><input id="iq" autocomplete="off" placeholder="Type to search..."></div>
+    <div><label>From date</label><input id="ifrom" type="date"></div>
+    <div><label>To date</label><input id="ito" type="date"></div>
+  </div>
+  <div class="camrow" style="margin-top:8px"><button type="button" class="sm gray" id="iall">All time</button><button type="button" class="sm gray" id="itoday">Today</button><button type="button" class="sm gray" id="imonth">This month</button></div>
+  <p class="hint" id="inote"></p>
+  <div style="overflow-x:auto"><table id="itab"><thead></thead><tbody></tbody></table></div>
+  <p class="hint" id="iempty" style="display:none">Nothing found.</p>
+</div>
+<script>
+(function () {
+  var ADMIN = <%= isAdmin ? 'true' : 'false' %>;
+  var cur = 'sale', timer = null;
+  function $(id) { return document.getElementById(id); }
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function cid(n) { return 'C-' + String(n).padStart(6, '0'); }
+  function mk(tag, txt, st) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (st) e.style.cssText = st; return e; }
+  function dts(r) { return (r.at || '').slice(0, 16); }
+  function qs() { return '?from=' + encodeURIComponent($('ifrom').value) + '&to=' + encodeURIComponent($('ito').value); }
+  var T = {
+    sale: { name: 'Sales invoices', note: 'Every sale. Search by invoice no, customer name, phone or customer ID (like C-000012).',
+      cols: ['Date', 'Invoice no', 'Customer', 'Items', 'Total', 'Status'],
+      row: function (r) { return [dts(r), r.inv || '(no number)', (r.customer || '-') + (r.cid ? '  (' + cid(r.cid) + ')' : ''), r.qty, tk(r.total), r.due > 0.004 ? { t: 'Due ' + tk(r.due), c: '#ff8a96' } : { t: 'Paid', c: '#34e0a1' }]; },
+      act: function (r) { var a = [['Open invoice', '/invoice/sale/' + encodeURIComponent(r.k)]]; if (r.inv && r.inv.indexOf('RO-') === 0) a.push(['Print / WhatsApp', '/sell/invoice/' + encodeURIComponent(r.inv)]); return a; } },
+    custpay: { name: 'Customer receipts', note: 'Money received from customers. Search by name, phone, customer ID or receipt no (RCV-000012).',
+      cols: ['Date', 'Receipt no', 'Customer', 'Method', 'Amount'],
+      row: function (r) { return [dts(r), 'RCV-' + String(r.id).padStart(6, '0'), r.name + (r.cid ? '  (' + cid(r.cid) + ')' : ''), r.method, { t: tk(r.amount), c: '#34e0a1' }]; },
+      act: function (r) { return [['Open receipt', '/dues/receipt/' + r.id]]; } },
+    vendbill: { admin: true, name: 'Vendor bills', note: 'Stock bought from vendors (on credit or paid). Search by vendor, bill ref or note.',
+      cols: ['Date', 'Ref', 'Vendor', 'Bill total', 'Paid then', 'Owed'],
+      row: function (r) { return [dts(r), r.ref || '', r.party_name, tk(r.total), tk(r.paid), { t: tk(r.due), c: r.due > 0.004 ? '#ff8a96' : '#34e0a1' }]; },
+      act: function (r) { return [['Open invoice', '/invoice/bill/' + r.id]]; } },
+    vendpay: { admin: true, name: 'Vendor receipts', note: 'Payments you made to vendors. Search by vendor or receipt ref (PAY-...).',
+      cols: ['Date', 'Ref', 'Vendor', 'Method', 'Amount paid'],
+      row: function (r) { return [dts(r), r.ref || '', r.party_name, r.method, { t: tk(r.paid), c: '#34e0a1' }]; },
+      act: function (r) { return [['Open receipt', '/payables/receipt/' + r.id]]; } },
+    cust: { name: 'Customer statements', note: 'Search a customer by name, phone or ID, then open the full statement. Use the dates above to limit the period.',
+      cols: ['ID', 'Customer', 'Phone', 'Due now'],
+      row: function (r) { return [cid(r.id), r.name, r.phone, { t: tk(r.bal), c: r.bal > 0.004 ? '#ff8a96' : '#34e0a1' }]; },
+      act: function (r) { return [['Statement', '/invoice/statement/customer/' + r.id + qs()], ['Profile', '/srm/customers/' + r.id]]; } },
+    vend: { admin: true, name: 'Vendor statements', note: 'Search a vendor by name, phone or ID, then open the full statement. Use the dates above to limit the period.',
+      cols: ['ID', 'Vendor', 'Phone', 'You owe'],
+      row: function (r) { return [String(r.id), r.name, r.phone, { t: tk(r.bal), c: r.bal > 0.004 ? '#ff8a96' : '#34e0a1' }]; },
+      act: function (r) { return [['Statement', '/invoice/statement/vendor/' + r.id + qs()], ['Payables', '/payables?v=' + r.id]]; } }
+  };
+  function tabs() {
+    var box = $('itabs'); box.innerHTML = '';
+    Object.keys(T).forEach(function (k) {
+      if (T[k].admin && !ADMIN) return;
+      var b = mk('button', T[k].name); b.type = 'button'; b.className = (k === cur ? '' : 'gray');
+      b.style.margin = '0';
+      b.onclick = function () { cur = k; tabs(); run(); };
+      box.appendChild(b);
+    });
+  }
+  function run() {
+    var t = T[cur];
+    $('inote').textContent = t.note;
+    var url = '/api/inv/search?type=' + cur + '&q=' + encodeURIComponent($('iq').value.trim()) + '&from=' + encodeURIComponent($('ifrom').value) + '&to=' + encodeURIComponent($('ito').value);
+    fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      var th = document.querySelector('#itab thead'), tb = document.querySelector('#itab tbody');
+      th.innerHTML = ''; tb.innerHTML = '';
+      if (!j.ok) { $('iempty').style.display = 'block'; $('iempty').textContent = j.msg || 'Could not load.'; return; }
+      var hr = document.createElement('tr'); t.cols.concat(['']).forEach(function (c) { hr.appendChild(mk('th', c)); }); th.appendChild(hr);
+      j.rows.forEach(function (r) {
+        var tr = document.createElement('tr');
+        t.row(r).forEach(function (c) {
+          var td = mk('td', c && c.t !== undefined ? c.t : c);
+          if (c && c.c) { td.style.color = c.c; td.style.fontWeight = '700'; }
+          tr.appendChild(td);
+        });
+        var ta = document.createElement('td'); ta.style.whiteSpace = 'nowrap';
+        t.act(r).forEach(function (a) {
+          var b = mk('button', a[0]); b.type = 'button'; b.className = 'sm'; b.style.marginRight = '6px';
+          b.onclick = function () { window.open(a[1], '_blank'); };
+          ta.appendChild(b);
+        });
+        tr.appendChild(ta); tb.appendChild(tr);
+      });
+      $('iempty').style.display = j.rows.length ? 'none' : 'block'; $('iempty').textContent = 'Nothing found.';
+    }).catch(function (e) { $('iempty').style.display = 'block'; $('iempty').textContent = 'Error: ' + e.message; });
+  }
+  function ymd(d) { var p = function (n) { return n < 10 ? '0' + n : '' + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  $('iq').oninput = function () { clearTimeout(timer); timer = setTimeout(run, 250); };
+  $('ifrom').onchange = run; $('ito').onchange = run;
+  $('iall').onclick = function () { $('ifrom').value = ''; $('ito').value = ''; run(); };
+  $('itoday').onclick = function () { var t = ymd(new Date()); $('ifrom').value = t; $('ito').value = t; run(); };
+  $('imonth').onclick = function () { var n = new Date(); $('ifrom').value = ymd(new Date(n.getFullYear(), n.getMonth(), 1)); $('ito').value = ymd(n); run(); };
+  tabs(); run();
+})();
+</script>
+<%- include('partials/footer') %>

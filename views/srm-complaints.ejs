@@ -1,0 +1,50 @@
+<%- include('partials/header', {title:'SRM'}) %>
+<% const can = k => user.perms.includes(k);
+   const cls = s => s === 'Open' ? 'b-off' : (s === 'In progress' ? 'b-info' : 'b-ok');
+   const M = typeof msg !== 'undefined' ? msg : ''; %>
+<h2>SRM - Complaints</h2>
+<%- include('partials/srmtabs', {tab:'complaints'}) %>
+<% if (M) { %><div class="box info"><%= M %></div><% } %>
+<% if (can('srm_edit')) { %>
+<details class="card" open><summary>+ Add a complaint</summary>
+  <form method="post" action="/srm/complaints/add">
+    <div class="row">
+      <div><label>Customer name (pick from the list)</label><input name="customer" list="custlist" autocomplete="off"><datalist id="custlist"></datalist></div>
+      <div><label>Product SN / MAC / ID (optional)</label><input name="code" autocomplete="off"></div>
+      <div><label>Priority</label><select name="priority"><option>Low</option><option selected>Normal</option><option>High</option><option>Urgent</option></select></div>
+    </div>
+    <label>Subject</label><input name="subject" required>
+    <label>Details</label><textarea name="details" rows="3"></textarea>
+    <p class="hint">Give a customer name, a product code, or both. With only a product code, the complaint goes to the customer who bought it.</p>
+    <button>Save complaint</button>
+  </form>
+</details>
+<script>
+fetch('/api/srm/names').then(r => r.ok ? r.json() : []).then(l => {
+  const d = document.getElementById('custlist'); if (!d || !Array.isArray(l)) return;
+  l.forEach(c => { const o = document.createElement('option'); o.value = c.name + (c.phone ? ' | ' + c.phone : ''); d.appendChild(o); });
+}).catch(() => {});
+</script>
+<% } %>
+<form method="get" action="/srm/complaints" class="card row">
+  <div><label>Status</label><select name="status"><option value="">All</option><% status.forEach(x => { %><option <%= st === x ? 'selected' : '' %>><%= x %></option><% }) %></select></div>
+  <div><button>Filter</button></div>
+</form>
+<table>
+<tr><th>Date</th><th>Customer</th><th>Complaint</th><th>Product</th><th>Priority</th><th>Status</th><th>By</th></tr>
+<% rows.forEach(k => { %>
+<tr>
+  <td><%= (k.created_at || '').slice(0, 10) %></td>
+  <td><a href="/srm/customers/<%= k.customer_id %>"><%= k.cname %></a></td>
+  <td><b><%= k.subject %></b><div class="hint" style="white-space:pre-wrap"><%= k.details %></div></td>
+  <td><%= k.product || '' %></td>
+  <td><%= k.priority %></td>
+  <td><% if (can('srm_edit')) { %>
+    <form method="post" action="/srm/complaints/<%= k.id %>/status"><input type="hidden" name="back" value="/srm/complaints"><select name="status" onchange="this.form.submit()" style="width:auto;padding:6px 8px"><% status.forEach(x => { %><option <%= k.status === x ? 'selected' : '' %>><%= x %></option><% }) %></select></form>
+  <% } else { %><span class="badge <%= cls(k.status) %>"><%= k.status %></span><% } %></td>
+  <td><%= k.created_by %></td>
+</tr>
+<% }) %>
+<% if (!rows.length) { %><tr><td colspan="7">No complaints found.</td></tr><% } %>
+</table>
+<%- include('partials/footer') %>

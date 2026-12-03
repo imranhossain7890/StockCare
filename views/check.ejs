@@ -1,0 +1,52 @@
+<%- include('partials/header', {title:'Check'}) %>
+<h2>Check product / warranty</h2>
+<form method="get" action="/check" class="card" id="cform">
+  <div id="scpick"></div><label>Scanner machine, or type the code, then Enter</label>
+  <input name="code" value="" autofocus autocomplete="off" placeholder="Scan here...">
+  <button>Check</button>
+  <label>Phone / device camera</label>
+  <div id="cam"></div>
+</form>
+<% if (searched && !it) { %><div class="box bad">NOT FOUND in system: <%= code %></div><% } %>
+<% if (it) { %>
+  <div class="card">
+    <div class="big"><%= it.name %> <%= it.model %></div>
+    <p>Codes: <%= codes.join(' / ') %></p>
+    <p>Status: <b><%= it.status === 'sold' ? 'SOLD' : 'IN STOCK' %></b></p>
+    <p>Stocked: <b><%= it.stocked_time || it.stocked_at %></b><% if (it.stocked_scanner) { %> via <%= it.stocked_scanner %><% } %><% if (it.vendor) { %> | Vendor: <%= it.vendor %><% } %></p>
+    <% if (it.status === 'sold') { %>
+      <p>Sold date &amp; time: <b><%= it.sold_time || (it.sold_at + ' (time not recorded)') %></b> | Price: <%= money(it.sold_price) %> | Customer: <%= it.customer || '-' %></p>
+    <% } %>
+  </div>
+  <% if (w.state === 'not_sold') { %><div class="box info">Not sold yet. This item is in stock, so no warranty started.</div><% } %>
+  <% if (w.state === 'none') { %><div class="box warn big">NON-WARRANTY product</div><% } %>
+  <% if (w.state === 'active') { %>
+    <div class="box ok">
+      <div class="big">UNDER WARRANTY</div>
+      Warranty period: <b><%= it.warranty_months %> month(s) (<%= w.total %> days)</b><br>
+      Warranty start (sold): <b><%= it.sold_time || it.sold_at %></b><br>
+      Warranty expires: <b><%= it.warranty_expiry %></b><br>
+      Remaining: <b><%= w.left %> day(s)</b>
+    </div>
+  <% } %>
+  <% if (w.state === 'expired') { %>
+    <div class="box bad">
+      <div class="big">WARRANTY EXPIRED</div>
+      Warranty period was: <b><%= it.warranty_months %> month(s) (<%= w.total %> days)</b><br>
+      Warranty start (sold): <b><%= it.sold_time || it.sold_at %></b><br>
+      Expired on: <b><%= it.warranty_expiry %></b> (<%= w.left %> day(s) ago)
+    </div>
+  <% } %>
+<% } %>
+<script>window.OPTIMA_PAGE = 'check';</script>
+<script src="/html5-qrcode.min.js"></script>
+<script src="/scan.js"></script>
+<script>
+OptimaScan.onScan = c => { OptimaScan.stopCamera(); location.href = '/check?code=' + encodeURIComponent(c); };
+document.getElementById('cform').addEventListener('submit', e => { e.preventDefault(); OptimaScan.emit(document.querySelector('[name=code]').value, 'scanner'); });
+OptimaScan.picker(document.getElementById('scpick'), 'check');
+OptimaScan.mount(document.getElementById('cam'));
+/* OPT-CHECK-CLEAR: box stays empty, cursor ready for the next scan */
+(function () { var i = document.querySelector('[name=code]'); if (i) { i.value = ''; i.focus(); } })();
+</script>
+<%- include('partials/footer') %>

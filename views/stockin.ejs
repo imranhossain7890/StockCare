@@ -1,0 +1,451 @@
+<%- include('partials/header', {title:'Stock In'}) %>
+<h2>Stock In</h2>
+<% if (result) { %>
+  <% if (result.added) { %><div class="box ok">Added <%= result.added %> item(s) to stock.</div><% } %>
+  <% result.errors.forEach(e => { %><div class="box bad"><%= e %></div><% }) %>
+<% } %>
+<form method="post" action="/stock-in" class="card">
+<div id="catbox">
+  <div class="row">
+    <div><label>Product type / category (required)</label><select name="category" id="catsel" required></select></div>
+    <div><label>Pick an existing product (fills name, model, prices)</label><select id="prodsel"><option value="">-- or type a new product below --</option></select></div>
+  </div>
+  <div id="catchips" class="camrow" style="margin:6px 0"></div>
+  <div id="newcatrow" class="row" style="display:none"><div><label>New category name</label><input id="newcat" autocomplete="off" maxlength="60" onkeydown="if(event.key==='Enter')event.preventDefault()"></div><div><button type="button" id="newcatadd" style="margin-top:24px">Add category</button></div></div>
+  <div id="sugg" class="hint" style="margin-bottom:8px"></div>
+  <div class="hint" style="margin-bottom:8px">Need a new type? Create it in <a href="/inventory">Inventory</a> (Manage categories), then choose it here.</div>
+</div>
+  <div class="row">
+    <div><label>Product name</label><input name="name" list="pl" required placeholder="e.g. ONU, Router, Cable"><datalist id="pl"><% products.forEach(p => { %><option value="<%= p.name %>"><% }) %></datalist></div>
+    <div><label>Model (optional)</label><input name="model"></div>
+  </div>
+  <div class="row">
+    <div><label>Buy price</label><input name="buy_price" type="number" step="0.01" value="0"></div>
+    <div><label>Sell price</label><input name="sell_price" type="number" step="0.01" value="0"></div>
+    <div><label>Warranty (months, 0 = none)</label><input name="warranty_months" type="number" value="0"></div>
+  </div>
+  <div class="row"><div><label>Vendor / supplier (required: pick one or type a new name, it is created automatically)</label><input name="vendor" list="vlist" autocomplete="off" maxlength="80" required placeholder="e.g. ABC Traders" onkeydown="if(event.key==='Enter')event.preventDefault()"><datalist id="vlist"><% (typeof vendors !== 'undefined' ? vendors : []).forEach(function (v) { %><option value="<%= v.name %>"><% }) %></datalist></div><div><label>Payment to vendor</label><select name="pay_status" id="paystat"><option value="paid">Paid in full (cash)</option><option value="due">On credit (all due)</option><option value="partial">Partial (some paid, rest due)</option></select><div id="paysum" class="hint"></div></div><div id="paidwrap" style="display:none"><label>Paid now (Tk)</label><input name="paid_amount" id="paidamt" type="number" step="0.01" min="0" value="0"></div></div><input type="hidden" name="scanner" id="scname"><div id="scpick"></div><div class="row"><div><input type="hidden" name="crm_customer" value=""><datalist id="crmlist"></datalist></div></div>
+  <input type="hidden" name="crm_note" value=""><!-- OPT-NOCUST -->
+  <label>Scanned codes, one device per line. Click this box and scan with your scanner machine, or use the camera below.</label>
+  <textarea name="codes" id="codes" rows="10" placeholder="SN123456&#10;AA:BB:CC:DD:EE:FF,SN987654"></textarea>
+  <div id="note" class="hint"></div>
+  <label>Manual import (.txt / .csv): load many codes from a file, one device per line</label>
+  <input type="file" id="bulkfile" accept=".txt,.csv">
+  <label><input type="checkbox" id="same"> Next scan is the SAME device (puts SN + MAC on one line)</label>
+  <div id="cam"></div>
+  <button>Save to stock</button>
+</form>
+<script>window.OPTIMA_PAGE = 'stockin';</script>
+<script src="/html5-qrcode.min.js"></script>
+<script src="/scan.js"></script>
+<script>
+const ta = document.getElementById('codes');
+const same = document.getElementById('same');
+const note = document.getElementById('note');
+OptimaScan.onScan = code => {
+  if (ta.value.toUpperCase().indexOf(code.toUpperCase()) >= 0) { note.textContent = 'Already in the list: ' + code; return; }
+  const v = ta.value.replace(/\s+$/, '');
+  if (v && same.checked) ta.value = v + ',' + code + '\n';
+  else ta.value = (v ? v + '\n' : '') + code + '\n';
+  ta.scrollTop = ta.scrollHeight;
+  note.textContent = 'Added: ' + code + ' (' + ta.value.split('\n').filter(x => x.trim()).length + ' lines)';
+};
+ta.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || ta.selectionStart !== ta.value.length) return;
+  const i = ta.value.lastIndexOf('\n');
+  const line = ta.value.slice(i + 1).trim();
+  if (!line) return;
+  e.preventDefault();
+  ta.value = ta.value.slice(0, i + 1);
+  OptimaScan.emit(line, 'scanner');
+});
+OptimaScan.picker(document.getElementById('scpick'), 'stockin', n => { document.getElementById('scname').value = n; });
+OptimaScan.mount(document.getElementById('cam'));
+</script>
+<script>
+fetch('/api/srm/names').then(r => r.ok ? r.json() : []).then(l => {
+  const d = document.getElementById('crmlist'); if (!d || !Array.isArray(l)) return;
+  l.forEach(c => { const o = document.createElement('option'); o.value = c.name + (c.phone ? ' | ' + c.phone : ''); d.appendChild(o); });
+}).catch(() => {});
+</script>
+<script>
+/* OPT-DRAFT */
+(function () {
+  var ta = document.getElementById('codes'); if (!ta) return;
+  var K = 'optima_stockin_draft';
+  try {
+    if (localStorage.getItem(K + '_sent')) { localStorage.removeItem(K); localStorage.removeItem(K + '_sent'); }
+    else if (!ta.value.trim() && localStorage.getItem(K)) {
+      ta.value = localStorage.getItem(K);
+      var nt = document.getElementById('note');
+      if (nt) nt.textContent = 'Your unsaved scanned codes were restored. Check them, then press Save to stock.';
+    }
+  } catch (e) {}
+  setInterval(function () { try { if (ta.value.trim()) localStorage.setItem(K, ta.value); } catch (e) {} }, 2000);
+  if (ta.form) ta.form.addEventListener('submit', function () { try { localStorage.setItem(K + '_sent', '1'); } catch (e) {} });
+})();
+document.getElementById('bulkfile').addEventListener('change', function (e) {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = function () {
+    const lines = String(rd.result).replace(/^\ufeff/, '').split(/\r?\n/).map(function (x) { return x.replace(/"/g, '').trim(); }).filter(Boolean);
+    const ta = document.getElementById('codes');
+    const v = ta.value.replace(/\s+$/, '');
+    ta.value = (v ? v + '\n' : '') + lines.join('\n') + '\n';
+    document.getElementById('note').textContent = 'Loaded ' + lines.length + ' line(s) from ' + f.name + '. Check the list, then press Save to stock.';
+    e.target.value = '';
+  };
+  rd.readAsText(f);
+});
+</script>
+<script>
+/* OPT-FIN2-JS */
+(function () {
+  var st = document.getElementById('paystat'), pw = document.getElementById('paidwrap'), pa = document.getElementById('paidamt'), sum = document.getElementById('paysum');
+  var bp = document.querySelector('input[name=buy_price]'), ta = document.getElementById('codes'), vd = document.querySelector('input[name=vendor]');
+  if (!st || !ta) return;
+  function calc() {
+    var n = ta.value.split(/\r?\n/).filter(function (x) { return x.trim(); }).length;
+    var price = parseFloat(bp.value) || 0, tot = price * n, s = st.value;
+    pw.style.display = s === 'partial' ? '' : 'none';
+    var paid = s === 'paid' ? tot : (s === 'due' ? 0 : Math.min(Math.max(parseFloat(pa.value) || 0, 0), tot));
+    sum.textContent = n + ' item(s) x Tk ' + price.toFixed(2) + ' = Tk ' + tot.toFixed(2) + '  |  Paid: Tk ' + paid.toFixed(2) + '  |  Due to vendor: Tk ' + (tot - paid).toFixed(2);
+  }
+  ['change', 'input'].forEach(function (ev) { st.addEventListener(ev, calc); pa.addEventListener(ev, calc); bp.addEventListener(ev, calc); ta.addEventListener(ev, calc); });
+  setInterval(calc, 1000); calc();
+  if (ta.form) ta.form.addEventListener('submit', function (e) {
+    if (!vd.value.trim()) {
+      e.preventDefault();
+      alert('Please choose or type the vendor name. It is needed when the purchase is on credit.');
+      setTimeout(function () { try { localStorage.removeItem('optima_stockin_draft_sent'); } catch (x) {} }, 0);
+    }
+  }, true);
+})();
+</script>
+<script>/* OPT-CATUI */
+(function () {
+  var sel = document.getElementById('catsel'), ps = document.getElementById('prodsel'), chips = document.getElementById('catchips'), sug = document.getElementById('sugg');
+  if (!sel) return;
+  var cats = [], prods = [];
+  function $(id) { return document.getElementById(id); }
+  function f(n) { return document.querySelector('[name=' + n + ']'); }
+  function mk(tag, txt) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
+  function jget(u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+  function tk(n) { return (Number(n) || 0).toFixed(2); }
+
+  function drawChips() {
+    chips.innerHTML = '';
+    cats.forEach(function (c) {
+      var b = mk('button', c.name); b.type = 'button'; b.className = 'sm' + (sel.value === c.name ? '' : ' gray');
+      b.onclick = function () { setCat(c.name); };
+      chips.appendChild(b);
+    });
+  }
+  function drawCats(keep) {
+    sel.innerHTML = '';
+    var o0 = mk('option', '-- choose type --'); o0.value = ''; sel.appendChild(o0);
+    cats.forEach(function (c) { var o = mk('option', c.name); o.value = c.name; sel.appendChild(o); });
+    /* OPT-NONEWCAT */
+    if (keep) sel.value = keep;
+    drawChips();
+  }
+  function setCat(name) {
+    var has = Array.prototype.some.call(sel.options, function (o) { return o.value === name; });
+    if (!has) return;
+    sel.value = name;
+    try { localStorage.setItem('optima_lastcat', name); } catch (e) {}
+    $('newcatrow').style.display = 'none';
+    drawChips(); loadProds();
+  }
+  function loadCats(keep) {
+    return jget('/api/categories').then(function (j) {
+      if (!j.ok) return; cats = j.rows;
+      var last = keep || ''; try { last = last || localStorage.getItem('optima_lastcat') || ''; } catch (e) {}
+      drawCats(last); loadProds();
+    });
+  }
+  function loadProds() {
+    var c = sel.value === '__new' ? '' : sel.value;
+    return jget('/api/products/list?category=' + encodeURIComponent(c)).then(function (j) {
+      if (!j.ok) return; prods = j.rows;
+      ps.innerHTML = '';
+      var o0 = mk('option', prods.length ? '-- or type a new product below --' : '-- no product of this type yet, type it below --'); o0.value = ''; ps.appendChild(o0);
+      prods.forEach(function (p) { var o = mk('option', p.name + (p.model ? ' ' + p.model : '') + '  (buy ' + tk(p.buy_price) + ' / sell ' + tk(p.sell_price) + ', in stock ' + p.in_stock + ')'); o.value = String(p.id); ps.appendChild(o); });
+    });
+  }
+  function apply(p) {
+    if (f('name')) f('name').value = p.name; if (f('model')) f('model').value = p.model || '';
+    if (f('buy_price')) f('buy_price').value = p.buy_price; if (f('sell_price')) f('sell_price').value = p.sell_price;
+    if (f('warranty_months')) f('warranty_months').value = p.warranty_months;
+    if (p.category) setCat(p.category);
+    try { f('buy_price').dispatchEvent(new Event('input')); } catch (e) {}
+  }
+  sel.onchange = function () {
+    if (sel.value === '__new') { $('newcatrow').style.display = ''; $('newcat').focus(); drawChips(); return; }
+    $('newcatrow').style.display = 'none';
+    try { localStorage.setItem('optima_lastcat', sel.value); } catch (e) {}
+    drawChips(); loadProds();
+  };
+  ps.onchange = function () { var id = parseInt(ps.value, 10); if (!id) return; var p = prods.filter(function (x) { return x.id === id; })[0]; if (p) apply(p); };
+  $('newcatadd').onclick = function () {
+    var n = $('newcat').value.trim(); if (!n) return;
+    fetch('/api/categories/add', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (j.ok) { $('newcat').value = ''; return loadCats(j.name); } alert(j.msg || 'Could not add.'); });
+  };
+  if (sel.form) sel.form.addEventListener('submit', function (e) {
+    if (sel.value === '__new') { e.preventDefault(); alert('Press "Add category" first, or choose a type from the list.'); }
+  }, true);
+
+  function suggest(code) {
+    code = String(code || '').trim(); if (!code) return;
+    jget('/api/suggest?code=' + encodeURIComponent(code)).then(function (j) {
+      sug.innerHTML = ''; if (!j || !j.ok) return;
+      if (j.exists) sug.appendChild(mk('div', 'Note: ' + code + ' is already in the system.'));
+      if (j.matches.length) {
+        sug.appendChild(mk('span', 'Scanned ' + code + ' looks like:  '));
+        j.matches.forEach(function (p) {
+          var b = mk('button', (p.name + ' ' + p.model).trim() + (p.category ? '  [' + p.category + ']' : '')); b.type = 'button'; b.className = 'sm'; b.style.marginRight = '6px';
+          b.onclick = function () { apply(p); sug.innerHTML = ''; sug.appendChild(mk('div', 'Filled from: ' + (p.name + ' ' + p.model).trim())); };
+          sug.appendChild(b);
+        });
+      } else if (!j.exists) sug.appendChild(mk('div', 'New kind of device? Tap its type above (ONU, Router, Switch ...).'));
+    }).catch(function () {});
+  }
+  if (window.OptimaScan) { var prev = OptimaScan.onScan; OptimaScan.onScan = function () { if (prev) prev.apply(this, arguments); try { suggest(arguments[0]); } catch (e) {} }; }
+  var ta = $('codes');
+  if (ta) ta.addEventListener('change', function () { var l = ta.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); if (l.length) suggest(l[l.length - 1].split(',')[0]); });
+  loadCats();
+})();
+</script>
+<script>/* OPT-XLSXUI */
+(function () {
+  var fi = document.getElementById('xfile'), bc = document.getElementById('xcheck'), bi = document.getElementById('ximport'), res = document.getElementById('xres');
+  if (!fi) return;
+  var data = null;
+  function mk(tag, txt, st) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (st) e.style.cssText = st; return e; }
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function show(j, done) {
+    res.innerHTML = ''; var box = mk('div'); box.className = 'box ' + (j.ok ? 'ok' : 'bad'); res.appendChild(box);
+    if (!j.ok) { box.textContent = j.msg || 'Failed.'; bi.disabled = true; return; }
+    box.appendChild(mk('div', done ? (j.msg || 'Done.') : 'File checked. Nothing saved yet.', 'font-weight:700;font-size:16px;margin-bottom:6px'));
+    [['Rows in file', j.rows_in_file], ['Devices ' + (done ? 'imported' : 'ready to import'), j.valid], ['Total buy amount', tk(j.summary.total)], ['Demo rows skipped', j.skipped_demo], ['Rows with problems (skipped)', j.error_count]].forEach(function (x) {
+      var r = mk('div', '', 'display:flex;justify-content:space-between;gap:20px;padding:2px 0'); r.appendChild(mk('span', x[0])); r.appendChild(mk('b', String(x[1]))); box.appendChild(r);
+    });
+    if (j.summary.vendors.length) {
+      box.appendChild(mk('div', 'By vendor', 'margin-top:8px;font-weight:700'));
+      j.summary.vendors.forEach(function (v) { box.appendChild(mk('div', v.vendor + ': ' + v.items + ' device(s), total ' + tk(v.total) + ', paid ' + tk(v.paid) + ', due ' + tk(v.due))); });
+    }
+    var cs = Object.keys(j.summary.categories);
+    if (cs.length) box.appendChild(mk('div', 'By type: ' + cs.map(function (c) { return c + ' x' + j.summary.categories[c]; }).join(', '), 'margin-top:6px'));
+    if (j.errors.length) {
+      box.appendChild(mk('div', 'Problems (these rows will be skipped):', 'margin-top:8px;font-weight:700'));
+      j.errors.forEach(function (e) { box.appendChild(mk('div', 'Row ' + e.line + ': ' + e.msg, 'color:#ff9aa5')); });
+    }
+    bi.disabled = done || !j.valid;
+    if (done) { var rb = mk('button', 'Refresh page'); rb.type = 'button'; rb.style.marginTop = '10px'; rb.onclick = function () { location.reload(); }; box.appendChild(rb); data = null; }
+  }
+  function send(dry) {
+    if (!data) { res.innerHTML = ''; var b = mk('div', 'Choose the .xlsx file first.'); b.className = 'box bad'; res.appendChild(b); return; }
+    bc.disabled = true; bi.disabled = true;
+    fetch('/api/import/xlsx' + (dry ? '?dry=1' : ''), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: data })
+      .then(function (r) { return r.json(); }).then(function (j) { show(j, !dry && j.ok); })
+      .catch(function (e) { show({ ok: false, msg: 'Error: ' + e.message }); })
+      .then(function () { bc.disabled = false; });
+  }
+  fi.onchange = function () {
+    var f = fi.files[0]; data = null; bi.disabled = true; res.innerHTML = ''; if (!f) return;
+    if (!/\.xlsx$/i.test(f.name)) { var b = mk('div', 'Only .xlsx Excel files are supported. Download the demo file and save as .xlsx.'); b.className = 'box bad'; res.appendChild(b); fi.value = ''; return; }
+    var rd = new FileReader(); rd.onload = function () { data = rd.result; }; rd.readAsArrayBuffer(f);
+  };
+  bc.onclick = function () { send(true); };
+  bi.onclick = function () { if (confirm('Import the valid rows into stock now?')) send(false); };
+})();
+</script>
+<div class="card" id="xlsxcard"><b>Manual import: Excel file (many products at once)</b>
+  <p class="hint">Last option: use this only when the scanner and the camera are not working. 1) Download the demo file and fill it. 2) Choose your .xlsx file and press Check file (nothing is saved yet). 3) If it looks right, press Import now.</p>
+  <div class="camrow">
+    <a id="xdemo" href="/api/import/template" style="display:inline-block;padding:10px 16px;border-radius:12px;font-weight:600;text-decoration:none;color:#fff;background:linear-gradient(135deg,#16a34a,#4ade80)">Download demo Excel file</a>
+    <input type="file" id="xfile" accept=".xlsx">
+    <button type="button" id="xcheck">Check file</button>
+    <button type="button" id="ximport" disabled>Import now</button>
+  </div>
+  <div id="xres" style="margin-top:10px"></div>
+</div>
+<script>/* OPT-XLSXPLACE */
+(function () {
+  var c = document.getElementById('xlsxcard'), b = document.getElementById('bulkfile');
+  if (!c || !b) return;
+  var form = b.closest('form');
+  if (form && form.parentNode) form.parentNode.insertBefore(c, form.nextSibling);
+})();
+</script>
+<script>/* OPT-SIWIZ */
+(function () {
+  try {
+    var $ = function (id) { return document.getElementById(id); };
+    var ta = $('codes'), catbox = $('catbox');
+    var nameI = document.querySelector('input[name=name]'), modelI = document.querySelector('input[name=model]');
+    var buyI = document.querySelector('input[name=buy_price]'), sellI = document.querySelector('input[name=sell_price]'), warI = document.querySelector('input[name=warranty_months]');
+    var vend = document.querySelector('input[name=vendor]'), pst = $('paystat');
+    if (!ta || !catbox || !nameI || !buyI || !vend || !pst) return;
+    var form = ta.form; if (!form || catbox.closest('form') !== form) return;
+    function top(el) { while (el && el.parentNode !== form) el = el.parentNode; return el; }
+    function span(els) {
+      var kids = Array.prototype.slice.call(form.children), idx = [];
+      for (var i = 0; i < els.length; i++) { if (!els[i]) continue; var k = kids.indexOf(top(els[i])); if (k < 0) return null; idx.push(k); }
+      if (!idx.length) return null;
+      return kids.slice(Math.min.apply(null, idx), Math.max.apply(null, idx) + 1);
+    }
+    var s1 = span([catbox, nameI, modelI, buyI, sellI, warI]);
+    var s2 = span([vend, pst, $('paidwrap'), $('paysum')]);
+    if (!s1 || !s2) return;
+    for (var q = 0; q < s1.length; q++) { if (s2.indexOf(s1[q]) >= 0) return; }
+
+    var css = document.createElement('style');
+    css.textContent =
+      '.si button{margin:0}' +
+      '.si .si-prog{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}' +
+      '.si .si-pg{flex:1;min-width:120px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#8fa3c4;font-weight:600;font-size:13px;display:flex;gap:10px;align-items:center;cursor:pointer}' +
+      '.si .si-pg i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);font-size:13px;flex:none}' +
+      '.si .si-pg.cur{color:#fff;border-color:#2f8bff;background:rgba(22,163,74,.18)}' +
+      '.si .si-pg.cur i{background:linear-gradient(135deg,#16a34a,#4ade80)}' +
+      '.si .si-pg.done{color:#6ff0bb}' +
+      '.si .si-pg.done i{background:rgba(52,224,161,.2)}' +
+      '.si .si-card{display:none;padding:16px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}' +
+      '.si .si-card.on{display:block}' +
+      '.si .si-card h3{margin:0 0 10px;font-size:20px}' +
+      '.si .si-acts{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}' +
+      '.si .si-go{padding:14px 26px;font-size:16px;border-radius:14px}' +
+      '.si .si-go.ok{background:linear-gradient(135deg,#10b981,#059669)}' +
+      '.si .si-alts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}' +
+      '.si .si-alts .lbl{color:#8fa3c4;font-size:13px}' +
+      '.si .si-alt{background:rgba(255,255,255,.06);box-shadow:none;color:#c3d3ec;padding:8px 14px;font-size:13px;border-radius:99px;font-weight:600}' +
+      '.si .si-alt.on{background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff}' +
+      '.si .si-pn{display:none;margin-top:12px;padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}' +
+      '.si .si-pn.on{display:block}' +
+      '.si .si-sub{font-weight:700;color:#c3d3ec;margin:8px 0 4px}' +
+      '.si .si-sum{margin-top:16px;padding:14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}' +
+      '.si .si-r{display:flex;justify-content:space-between;gap:12px;padding:4px 0;color:#dbe6f7}' +
+      '.si .si-cnt{font-size:15px;color:#6ff0bb;font-weight:700;margin-left:8px}';
+    document.head.appendChild(css);
+
+    var wrap = document.createElement('div'); wrap.id = 'si'; wrap.className = 'si';
+    wrap.innerHTML =
+      '<div class="si-prog"><div class="si-pg cur" id="sp1"><i>1</i>Product</div><div class="si-pg" id="sp2"><i>2</i>Vendor &amp; payment</div><div class="si-pg" id="sp3"><i>3</i>Devices</div></div>' +
+      '<div class="si-card on" id="si1"><h3>Step 1: What are you adding?</h3><div id="si1b"></div><div id="si1m"></div>' +
+        '<div class="si-acts"><span></span><button type="button" class="si-go" id="si1n">Next: vendor &amp; payment &rarr;</button></div></div>' +
+      '<div class="si-card" id="si2"><h3>Step 2: Vendor &amp; payment</h3><div id="si2b"></div><div id="si2m"></div>' +
+        '<div class="si-acts"><button type="button" class="gray si-go" id="si2p">&larr; Back</button><button type="button" class="si-go" id="si2n">Next: add devices &rarr;</button></div></div>' +
+      '<div class="si-card" id="si3"><h3>Step 3: Add devices<span class="si-cnt"><span id="si_cnt">0</span> scanned</span></h3><div id="si3b"></div>' +
+        '<div class="si-alts"><span class="lbl">Other ways:</span>' +
+          '<button type="button" class="si-alt" id="tl-cam">&#128247; Camera &amp; Scanner machine</button>' +
+          '<button type="button" class="si-alt" id="tl-file">&#128196; File (.txt / .csv)</button>' +
+          '<button type="button" class="si-alt" id="tl-xlsx">&#128202; Excel (many products)</button>' +
+          '<button type="button" class="si-alt" id="tl-paste">&#128203; Paste many</button></div>' +
+        '<div class="si-pn" id="pn-cam"><div class="si-sub">Camera</div><div id="si_camhost"></div><div class="si-sub">Scanner machine</div><div id="si_schost"></div></div>' +
+        '<div class="si-pn" id="pn-file"><div id="si_filehost"></div></div>' +
+        '<div class="si-pn" id="pn-xlsx"><div id="si_xhost"></div></div>' +
+        '<div class="si-pn" id="pn-paste"><p class="hint">Paste your list into the big box above, one device per line. If one device has a serial and a MAC, put them on one line with a comma between.</p></div>' +
+        '<div class="si-sum"><div class="si-r"><span>Product</span><b id="ss_p"></b></div><div class="si-r"><span>Vendor</span><b id="ss_v"></b></div><div class="si-r"><span>Devices</span><b id="ss_d"></b></div><div class="si-r"><span>Payment</span><b id="ss_m"></b></div></div>' +
+        '<div id="si3m"></div>' +
+        '<div class="si-acts" id="si3a"><button type="button" class="gray si-go" id="si3p">&larr; Back</button></div></div>';
+    form.insertBefore(wrap, form.firstChild);
+
+    s1.forEach(function (n) { $('si1b').appendChild(n); });
+    s2.forEach(function (n) { $('si2b').appendChild(n); });
+
+    var b3 = $('si3b');
+    var cl = ta.previousElementSibling;
+    if (cl && cl.tagName === 'LABEL') { cl.textContent = 'Scan here: click the big box and scan with your machine, or type / paste codes (one device per line)'; b3.appendChild(cl); }
+    ta.rows = 8; b3.appendChild(ta);
+    if ($('note')) b3.appendChild($('note'));
+    var sm = $('same'); if (sm && sm.closest('label')) b3.appendChild(sm.closest('label'));
+
+    var bf = $('bulkfile'), bl = bf ? bf.previousElementSibling : null;
+    if (bl && bl.tagName === 'LABEL') { bl.textContent = 'Choose a .txt or .csv file (one device per line)'; $('si_filehost').appendChild(bl); }
+    if (bf) $('si_filehost').appendChild(bf);
+    if ($('cam')) $('si_camhost').appendChild($('cam'));
+    if ($('scpick')) $('si_schost').appendChild($('scpick'));
+    var xc = $('xlsxcard');
+    if (xc) {
+      xc.style.cssText += ';border:0;padding:0;margin:0;background:none;box-shadow:none';
+      var xh = xc.querySelector('p.hint');
+      if (xh) xh.textContent = '1) Download the demo file and fill it. 2) Choose your .xlsx file and press Check file (nothing is saved yet). 3) If it looks right, press Import now.';
+      $('si_xhost').appendChild(xc);
+    }
+
+    var sb = null;
+    Array.prototype.slice.call(form.querySelectorAll('button')).forEach(function (b) { if (!sb && (b.getAttribute('type') || 'submit') === 'submit') sb = b; });
+    if (sb) { sb.textContent = 'Save to stock'; sb.className = 'si-go ok'; $('si3a').appendChild(sb); }
+
+    var PN = ['cam', 'file', 'xlsx', 'paste'], step = 1;
+    function stopCam() { try { if (window.OptimaScan && OptimaScan.stopCamera) OptimaScan.stopCamera(true); } catch (e) {} }
+    function openPn(k) {
+      var cur = null;
+      PN.forEach(function (x) { if ($('pn-' + x).classList.contains('on')) cur = x; });
+      var open = (cur === k) ? null : k;
+      PN.forEach(function (x) { $('pn-' + x).classList.toggle('on', x === open); $('tl-' + x).classList.toggle('on', x === open); });
+      if (open !== 'cam') stopCam();
+      if (open === 'paste' || !open) setTimeout(function () { ta.focus(); }, 60);
+    }
+    PN.forEach(function (k) { $('tl-' + k).onclick = function () { openPn(k); }; });
+
+    function setStep(n) {
+      step = n;
+      for (var i = 1; i <= 3; i++) { $('si' + i).classList.toggle('on', i === n); $('sp' + i).className = 'si-pg' + (i === n ? ' cur' : (i < n ? ' done' : '')); }
+      if (n !== 3) stopCam();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (n === 3) setTimeout(function () { ta.focus(); }, 150);
+    }
+    function msg(stp, t) { var m = $('si' + stp + 'm'); m.className = t ? 'box bad' : ''; m.textContent = t || ''; }
+    function bad(el, stp, t) {
+      setStep(stp); msg(stp, t);
+      try { el.focus(); } catch (e) {}
+      try { if (el.reportValidity) el.reportValidity(); } catch (e) {}
+      return false;
+    }
+    function ok1() {
+      var cat = $('catsel');
+      if (cat && !cat.value) return bad(cat, 1, 'Please choose the product type first.');
+      if (!nameI.value.trim()) return bad(nameI, 1, 'Please type the product name.');
+      msg(1, ''); return true;
+    }
+    function ok2() {
+      if (!vend.value.trim()) return bad(vend, 2, 'Please choose or type the vendor name.');
+      msg(2, ''); return true;
+    }
+    function go(n) {
+      if (n >= 2 && !ok1()) return;
+      if (n >= 3 && !ok2()) return;
+      msg(3, ''); setStep(n);
+    }
+    [1, 2, 3].forEach(function (i) { $('sp' + i).onclick = function () { go(i); }; });
+    $('si1n').onclick = function () { go(2); };
+    $('si2n').onclick = function () { go(3); };
+    $('si2p').onclick = function () { setStep(1); };
+    $('si3p').onclick = function () { setStep(2); };
+    wrap.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if (e.key === 'Enter' && t && t.tagName === 'INPUT' && t.type !== 'file' && t.type !== 'checkbox' && t.type !== 'submit') { e.preventDefault(); if (step < 3) go(step + 1); }
+    });
+
+    function lines() { return ta.value.split(/\r?\n/).filter(function (x) { return x.trim(); }).length; }
+    function upd() {
+      var n = lines(); $('si_cnt').textContent = n;
+      var cat = $('catsel') ? $('catsel').value : '';
+      var p = (nameI.value + ' ' + (modelI ? modelI.value : '')).trim();
+      $('ss_p').textContent = (p || '-') + (cat ? '  [' + cat + ']' : '');
+      $('ss_v').textContent = vend.value.trim() || '-';
+      $('ss_d').textContent = n + ' device(s)';
+      var ps = $('paysum'); $('ss_m').textContent = ps ? ps.textContent : '';
+    }
+    setInterval(upd, 700); ta.addEventListener('input', upd); upd();
+
+    if (sb) sb.addEventListener('click', function (e) {
+      if (!ok1() || !ok2()) { e.preventDefault(); e.stopPropagation(); return; }
+      if (!lines()) { e.preventDefault(); e.stopPropagation(); setStep(3); msg(3, 'Scan or add at least one device first.'); try { ta.focus(); } catch (x) {} return; }
+    }, true);
+  } catch (err) { try { console.log('SIWIZ skipped: ' + err.message); } catch (x) {} }
+})();
+</script>
+<%- include('partials/footer') %>

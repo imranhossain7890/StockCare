@@ -1,0 +1,184 @@
+<%- include('partials/header', {title:'Scanner'}) %>
+<% const CL = {usb:'USB / 2.4G dongle', bt:'Bluetooth HID', serial:'COM / Serial'};
+   const RL = {any:'Any page', stockin:'Stock In only', sell:'Sell only', check:'Check only'}; %>
+<style>
+.slf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.slf input,.slf select{min-width:130px}
+.slw{overflow-x:auto}
+.slt{width:100%;border-collapse:collapse;font-size:13px}
+.slt th{text-align:left;padding:8px 10px;opacity:.7;font-weight:600;border-bottom:1px solid rgba(128,128,128,.35);white-space:nowrap}
+.slt td{padding:8px 10px;border-bottom:1px solid rgba(128,128,128,.18);vertical-align:top}
+.slc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.slc .badge{cursor:pointer}
+.sls{display:block;font-size:11px;opacity:.65}
+</style>
+<h2>Scanner Devices</h2>
+<div class="cards">
+  <div class="card"><small>Manually added devices</small><b><%= scanners.length %></b></div>
+  <div class="card"><small>Enabled</small><b><%= scanners.filter(s => s.enabled).length %></b></div>
+  <div class="card"><small>Scans today</small><b id="c_today">-</b></div>
+  <div class="card"><small>Total scans logged</small><b id="c_all">-</b></div>
+  <div class="card"><small>Last scan</small><b id="c_last" style="font-size:16px">-</b></div>
+</div>
+
+<div class="card">
+  <h3>Scan Log</h3>
+  <p class="hint">Every scan from any scanner machine or phone camera is saved here automatically: when, which device, who was logged in, which page (Stock In / Sell / Check) and which barcode. Scanners connect by themselves, you do not need to add them below just to make them work.</p>
+  <div class="slc" id="chips"></div>
+  <div class="slf">
+    <input id="f_q" autocomplete="off" placeholder="Search barcode, device, user...">
+    <select id="f_device"><option value="">All devices</option></select>
+    <select id="f_user"><option value="">All users</option></select>
+    <select id="f_page"><option value="">All tasks</option><option value="stockin">Stock In</option><option value="sell">Sell</option><option value="check">Check</option><option value="scanner">Test (Scanner page)</option></select>
+    <input type="date" id="f_from" title="From date">
+    <input type="date" id="f_to" title="To date">
+    <button type="button" class="sm gray" id="reset">Reset</button>
+    <a class="hint" id="csv" href="/api/scanlog.csv">Download CSV</a>
+    <label><input type="checkbox" id="auto" checked> Auto refresh</label>
+  </div>
+  <div class="hint" id="slmsg">Loading...</div>
+  <div class="slw"><table class="slt">
+    <thead><tr><th>Time</th><th>Device</th><th>Task</th><th>User</th><th>Barcode</th><th>From</th></tr></thead>
+    <tbody id="slbody"></tbody>
+  </table></div>
+  <div class="slf">
+    <input id="test" autocomplete="off" placeholder="Click here and scan to test (it will appear in the log)...">
+    <label><input type="checkbox" id="beep"> Beep on every scan</label>
+  </div>
+</div>
+
+<h3>Manually added devices</h3>
+<p class="hint">Scanners plug in and work by themselves. Add a device here only to give it its own name, limit it to Stock In / Sell / Check, or tell several scanners apart with a prefix.</p>
+<% if (!scanners.length) { %><div class="box info">No device added manually. This is fine, scanners still work and are recorded in the Scan Log above.</div><% } %>
+<div class="sgrid">
+<% scanners.forEach(s => { %>
+  <div class="sc <%= s.enabled ? '' : 'off' %>">
+    <div class="sc-h"><div><b><%= s.name %></b><div class="hint"><%= s.type %></div></div>
+      <span class="badge <%= s.enabled ? 'b-ok' : 'b-off' %>"><%= s.enabled ? 'Enabled' : 'Disabled' %></span></div>
+    <div class="tags"><span class="badge b-info"><%= CL[s.connection] %></span><span class="badge"><%= RL[s.role] %></span><% if (s.prefix) { %><span class="badge">Prefix: <%= s.prefix %></span><% } %></div>
+    <div class="hint">Scans: <b><%= s.scans %></b> &nbsp;|&nbsp; Last used: <%= s.last_used || 'never' %></div>
+    <% if (s.connection === 'serial') { %>
+      <div class="acts serial" data-id="<%= s.id %>"><span class="badge b-off">Not connected</span>
+        <button type="button" class="sm" data-act="connect">Connect port</button>
+        <button type="button" class="sm gray" data-act="disconnect">Disconnect</button></div>
+    <% } %>
+    <div class="acts">
+      <form method="post" action="/scanners/<%= s.id %>/toggle"><button class="sm gray"><%= s.enabled ? 'Disable' : 'Enable' %></button></form>
+      <form method="post" action="/scanners/<%= s.id %>/delete" onsubmit="return confirm('Delete this scanner?')"><button class="sm red">Delete</button></form>
+    </div>
+    <details><summary>Edit settings</summary><%- include('partials/scannerform', {s: s}) %></details>
+  </div>
+<% }) %>
+</div>
+
+<div class="card">
+  <h3>Add a device manually</h3>
+  <p class="hint">No limit. Add 2, 3 or more scanners of any type and brand.</p>
+  <%- include('partials/scannerform', {s: null}) %>
+</div>
+
+<div class="card">
+  <h3>Camera scanner (phone camera, tablet, PC webcam)</h3>
+  <p>On a phone (same WiFi as this PC) open one of these addresses. Use the one starting with the same numbers as your WiFi, usually 192.168...</p>
+  <% ips.forEach((ip, i) => { %><div class="qrbox"><% if (typeof qrs !== "undefined" && qrs[i]) { %><img src="<%= qrs[i] %>" alt="QR"><% } %><div><div class="big mono">https://<%= ip %>:<%= httpsPort %></div><div class="hint">Scan this QR with the phone camera app to open OptimaSN, log in, then use Stock In or Sell.</div></div></div><% }) %>
+  <p class="hint">The first time, the phone shows a certificate warning: tap Advanced, then Continue. The camera only works on this https address. The phone can then Stock In, Sell and Check.</p>
+  <div id="cam"></div>
+</div>
+
+<div class="card">
+  <h3>Connection guide</h3>
+  <ul>
+    <li><b>USB or 2.4G dongle scanner:</b> plug in and scan. It types like a keyboard and works at once.</li>
+    <li><b>Bluetooth scanner:</b> pair it in Windows Bluetooth settings in keyboard (HID) mode.</li>
+    <li><b>COM / serial scanner (or Bluetooth SPP):</b> add it with connection COM, press <b>Connect port</b> on its card, choose the port. It reconnects by itself later. Works in Chrome or Edge.</li>
+    <li><b>Many keyboard-type scanners at once:</b> all of them work at the same time. A browser cannot tell two USB keyboard scanners apart, so to give each its own name and rule, program a different prefix into each scanner (see your scanner manual) and type the same prefix in its settings.</li>
+    <li>Scanners must send Enter after each code (default on most scanners).</li>
+  </ul>
+</div>
+
+<script>window.OPTIMA_PAGE = 'scanner';</script>
+<script src="/html5-qrcode.min.js"></script>
+<script src="/scan.js"></script>
+<script>
+(function () {
+  var PL = { stockin: 'Stock In', sell: 'Sell', check: 'Check', scanner: 'Test (Scanner page)' };
+  var KEYS = ['q', 'from', 'to', 'device', 'user', 'page'];
+  var $ = function (id) { return document.getElementById(id); };
+  function params() {
+    var p = new URLSearchParams();
+    KEYS.forEach(function (k) { var v = $('f_' + k).value.trim(); if (v) p.set(k, v); });
+    return p;
+  }
+  function fill(sel, list, label) {
+    var cur = sel.value; sel.textContent = '';
+    var o = document.createElement('option'); o.value = ''; o.textContent = label; sel.appendChild(o);
+    list.forEach(function (x) { var op = document.createElement('option'); op.value = x; op.textContent = x; sel.appendChild(op); });
+    sel.value = cur;
+  }
+  function cellOf(tr, text) { var c = document.createElement('td'); c.textContent = text; tr.appendChild(c); return c; }
+  function load() {
+    var p = params();
+    $('csv').href = '/api/scanlog.csv?' + p.toString();
+    fetch('/api/scanlog?' + p.toString()).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { $('slmsg').textContent = d.error; return; }
+      $('c_today').textContent = d.today; $('c_all').textContent = d.all; $('c_last').textContent = d.last || '-';
+      fill($('f_device'), d.devices.map(function (x) { return x.device; }), 'All devices');
+      fill($('f_user'), d.users, 'All users');
+      var chips = $('chips'); chips.textContent = '';
+      d.devices.forEach(function (x) {
+        var b = document.createElement('span'); b.className = 'badge b-info';
+        b.textContent = x.device + ': ' + x.n + ' scans, last ' + x.last;
+        b.onclick = function () { $('f_device').value = x.device; load(); };
+        chips.appendChild(b);
+      });
+      var body = $('slbody'); body.textContent = '';
+      d.rows.forEach(function (r) {
+        var tr = document.createElement('tr');
+        var c1 = cellOf(tr, r.at); c1.style.whiteSpace = 'nowrap';
+        var c2 = document.createElement('td');
+        var b = document.createElement('b'); b.textContent = r.device; c2.appendChild(b);
+        var s = document.createElement('span'); s.className = 'sls'; s.textContent = r.kind === 'camera' ? 'Camera' : 'Scanner machine'; c2.appendChild(s);
+        tr.appendChild(c2);
+        cellOf(tr, PL[r.page] || r.page || '');
+        cellOf(tr, r.user || '');
+        var c5 = cellOf(tr, r.code); c5.style.fontWeight = '700'; c5.className = 'mono';
+        var c6 = cellOf(tr, r.agent || ''); var s2 = document.createElement('span'); s2.className = 'sls'; s2.textContent = r.ip || ''; c6.appendChild(s2);
+        body.appendChild(tr);
+      });
+      $('slmsg').textContent = d.rows.length ? ('Showing ' + d.rows.length + ' of ' + d.total + ' scans') : 'No scans recorded yet for this filter.';
+    }).catch(function () { $('slmsg').textContent = 'Could not load the log.'; });
+  }
+  var tm = null;
+  $('f_q').addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(load, 300); });
+  ['f_device', 'f_user', 'f_page', 'f_from', 'f_to'].forEach(function (id) { $(id).addEventListener('change', load); });
+  $('reset').onclick = function () { KEYS.forEach(function (k) { $('f_' + k).value = ''; }); load(); };
+  setInterval(function () { if (!document.hidden && $('auto').checked) load(); }, 10000);
+  load();
+
+  OptimaScan.onScan = function () { setTimeout(load, 800); };
+  $('test').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var v = e.target.value.trim(); e.target.value = '';
+    if (v) OptimaScan.emit(v, 'scanner');
+  });
+  var beep = $('beep');
+  beep.checked = localStorage.getItem('optima.beep') !== 'off';
+  beep.onchange = function () { localStorage.setItem('optima.beep', beep.checked ? 'on' : 'off'); };
+  document.querySelectorAll('.serial').forEach(function (box) {
+    var id = Number(box.dataset.id);
+    box.querySelector('[data-act=connect]').onclick = function () { OptimaScan.connectSerial(id); };
+    box.querySelector('[data-act=disconnect]').onclick = function () { OptimaScan.disconnectSerial(id); };
+  });
+  function refresh() {
+    document.querySelectorAll('.serial').forEach(function (box) {
+      var st = OptimaScan.serialState(Number(box.dataset.id)); var b = box.querySelector('.badge');
+      b.textContent = st === 'on' ? 'Connected' : st === 'busy' ? 'Busy (open in another tab?)' : 'Not connected';
+      b.className = 'badge ' + (st === 'on' ? 'b-ok' : 'b-off');
+    });
+  }
+  window.addEventListener('optima-serial', refresh);
+  OptimaScan.mount(document.getElementById('cam'));
+})();
+</script>
+<%- include('partials/footer') %>

@@ -1,0 +1,25 @@
+<%
+const T = [['Handheld laser','Handheld - laser (1D)'],['Handheld CCD','Handheld - CCD / linear imager (1D)'],['2D imager','2D imager (QR + barcode)'],['Desktop','Desktop / presentation scanner'],['Fixed mount','Fixed mount / counter scanner'],['Bluetooth pocket','Bluetooth / pocket scanner'],['Other','Other']];
+const C = [['usb','USB or 2.4G wireless dongle (keyboard mode)'],['bt','Bluetooth (keyboard / HID mode)'],['serial','COM port / USB-serial / Bluetooth SPP']];
+const R = [['any','Any page (Stock In, Sell, Check)'],['stockin','Stock In only'],['sell','Sell only'],['check','Check / Warranty only']];
+const B = [['9600','9600 (most common)'],['19200','19200'],['38400','38400'],['57600','57600'],['115200','115200']];
+const o = (L, c) => L.map(a => '<option value="' + a[0] + '"' + (a[0] === c ? ' selected' : '') + '>' + a[1] + '</option>').join('');
+const v = s || { id: '', name: '', type: 'Handheld laser', connection: 'usb', role: 'any', prefix: '', suffix: '', baud: 9600 };
+%>
+<form method="post" action="/scanners/save">
+  <input type="hidden" name="id" value="<%= v.id %>">
+  <div class="row">
+    <div><label>Scanner name</label><input name="name" required value="<%= v.name %>" placeholder="e.g. Counter scanner 1"></div>
+    <div><label>Scanner type</label><select name="type"><%- o(T, v.type) %></select></div>
+  </div>
+  <div class="row">
+    <div><label>How it connects</label><select name="connection"><%- o(C, v.connection) %></select></div>
+    <div><label>Use this scanner for</label><select name="role"><%- o(R, v.role) %></select></div>
+  </div>
+  <div class="row">
+    <div><label>ID prefix (optional)</label><input name="prefix" value="<%= v.prefix %>" placeholder="e.g. S1"></div>
+    <div><label>Remove ending text (optional)</label><input name="suffix" value="<%= v.suffix %>" placeholder="e.g. #"></div>
+    <div><label>Baud rate (COM scanners only)</label><select name="baud"><%- o(B, String(v.baud)) %></select></div>
+  </div>
+  <button><%= v.id ? 'Save changes' : 'Save scanner' %></button>
+</form>

@@ -1,0 +1,168 @@
+<%- include('partials/header', {title:'SRM'}) %>
+<% const can = k => user.perms.includes(k);
+   const cls = s => s === 'Open' ? 'b-off' : (s === 'In progress' ? 'b-info' : 'b-ok');
+   const stars = n => '\u2605'.repeat(n) + '\u2606'.repeat(5 - n);
+   const here = '/srm/customers/' + c.id; %>
+<p><a href="/srm">&larr; All customers</a></p>
+<h2><%= c.name %> <span class="badge">ID: C-<%= String(c.id).padStart(4, '0') %></span></h2>
+<% if (msg) { %><div class="box info"><%= msg %></div><% } %>
+<div class="cards">
+  <div class="card"><small>Products bought</small><b><%= items.length %></b></div>
+  <div class="card"><small>Total spent</small><b><%= money(spent) %></b></div>
+  <div class="card"><small>Open complaints</small><b><%= complaints.filter(k => k.status === 'Open' || k.status === 'In progress').length %></b></div>
+  <div class="card"><small>Avg rating</small><b><%= feedback.length ? (feedback.reduce((a, f) => a + f.rating, 0) / feedback.length).toFixed(1) : '-' %></b></div>
+</div>
+
+<div class="card">
+  <h3>Customer data</h3>
+  <p>Phone: <b><%= c.phone || '-' %></b> &nbsp;|&nbsp; Email: <b><%= c.email || '-' %></b> &nbsp;|&nbsp; Company: <b><%= c.company || '-' %></b> &nbsp;|&nbsp; Type: <b><%= c.type %></b></p>
+  <p>Address: <b><%= c.address || '-' %></b></p>
+  <p class="hint">Added <%= (c.created_at || '').slice(0, 10) %> by <%= c.created_by || '-' %></p>
+  <% if (can('srm_edit')) { %>
+  <details><summary>Edit customer</summary>
+    <form method="post" action="/srm/customers/<%= c.id %>/edit">
+      <div class="row">
+        <div><label>Name</label><input name="name" required value="<%= c.name %>"></div>
+        <div><label>Phone</label><input name="phone" value="<%= c.phone %>"></div>
+        <div><label>Email</label><input name="email" value="<%= c.email %>"></div>
+      </div>
+      <div class="row">
+        <div><label>Company</label><input name="company" value="<%= c.company %>"></div>
+        <div><label>Type</label><select name="type"><% ['Retail','Wholesale','Corporate','ISP / Reseller'].forEach(o => { %><option <%= c.type === o ? 'selected' : '' %>><%= o %></option><% }) %></select></div>
+      </div>
+      <label>Address</label><input name="address" value="<%= c.address %>">
+      <button>Save changes</button>
+    </form>
+  </details>
+  <% } %>
+  <% if (can('srm_delete')) { %>
+  <form method="post" action="/srm/customers/<%= c.id %>/delete" onsubmit="return confirm('Delete this customer and all their complaints, feedback and notes?')"><button class="sm red" style="margin-top:10px">Delete customer</button></form>
+  <% } %>
+</div>
+
+<div class="card">
+  <h3>Product history</h3>
+  <table>
+  <tr><th>Product</th><th>Codes (SN / MAC)</th><th>Sold on</th><th>Price</th><th>Warranty</th></tr>
+  <% items.forEach(i => { %>
+  <tr><td><%= i.name %> <%= i.model %></td><td><%= i.codes %></td><td><%= i.sold_at || '' %></td><td><%= money(i.sold_price) %></td><td><%= i.warranty %></td></tr>
+  <% }) %>
+  <% if (!items.length) { %><tr><td colspan="5">No products linked yet.</td></tr><% } %>
+  </table>
+  <% if (can('srm_edit')) { %>
+  <form method="post" action="/srm/customers/<%= c.id %>/link-product" class="row">
+    <div><label>Link an earlier sale: type its SN / MAC / code</label><input name="code" required autocomplete="off"></div>
+    <div><button>Link product</button></div>
+  </form>
+  <p class="hint">New sales are linked automatically when you pick this customer on the Sell page.</p>
+  <% } %>
+</div>
+
+<div class="card">
+  <h3>Complaints</h3>
+  <% if (can('srm_edit')) { %>
+  <details><summary>+ Add a complaint</summary>
+    <form method="post" action="/srm/customers/<%= c.id %>/complaints/add">
+      <div class="row">
+        <div><label>Subject</label><input name="subject" required></div>
+        <div><label>Priority</label><select name="priority"><option>Low</option><option selected>Normal</option><option>High</option><option>Urgent</option></select></div>
+        <div><label>Product SN / MAC (optional)</label><input name="code" autocomplete="off"></div>
+      </div>
+      <label>Details</label><textarea name="details" rows="3"></textarea>
+      <button>Save complaint</button>
+    </form>
+  </details>
+  <% } %>
+  <table>
+  <tr><th>Date</th><th>Complaint</th><th>Product</th><th>Priority</th><th>Status</th><th>By</th><th></th></tr>
+  <% complaints.forEach(k => { %>
+  <tr>
+    <td><%= (k.created_at || '').slice(0, 10) %></td>
+    <td><b><%= k.subject %></b><div class="hint" style="white-space:pre-wrap"><%= k.details %></div></td>
+    <td><%= k.product || '' %><div class="hint"><%= k.codes || '' %></div></td>
+    <td><%= k.priority %></td>
+    <td><% if (can('srm_edit')) { %>
+      <form method="post" action="/srm/complaints/<%= k.id %>/status"><input type="hidden" name="back" value="<%= here %>"><select name="status" onchange="this.form.submit()" style="width:auto;padding:6px 8px"><% status.forEach(x => { %><option <%= k.status === x ? 'selected' : '' %>><%= x %></option><% }) %></select></form>
+    <% } else { %><span class="badge <%= cls(k.status) %>"><%= k.status %></span><% } %></td>
+    <td><%= k.created_by %></td>
+    <td><% if (can('srm_delete')) { %><form method="post" action="/srm/complaints/<%= k.id %>/delete" onsubmit="return confirm('Delete this complaint?')"><input type="hidden" name="back" value="<%= here %>"><button class="small">Delete</button></form><% } %></td>
+  </tr>
+  <% }) %>
+  <% if (!complaints.length) { %><tr><td colspan="7">No complaints.</td></tr><% } %>
+  </table>
+</div>
+
+<div class="two">
+  <div class="card">
+    <h3>Feedback</h3>
+    <% if (can('srm_edit')) { %>
+    <form method="post" action="/srm/customers/<%= c.id %>/feedback/add">
+      <label>Rating</label><select name="rating"><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - OK</option><option value="2">2 - Poor</option><option value="1">1 - Bad</option></select>
+      <label>Comment</label><textarea name="comment" rows="2"></textarea>
+      <button>Add feedback</button>
+    </form>
+    <% } %>
+    <% feedback.forEach(f => { %>
+      <div class="lr"><span class="stars"><%= stars(f.rating) %></span><span style="white-space:pre-wrap"><%= f.comment %></span>
+      <span class="hint"><%= (f.created_at || '').slice(0, 10) %> - <%= f.created_by %></span>
+      <% if (can('srm_delete')) { %><form method="post" action="/srm/feedback/<%= f.id %>/delete" style="display:inline"><input type="hidden" name="back" value="<%= here %>"><button class="small">x</button></form><% } %></div>
+    <% }) %>
+    <% if (!feedback.length) { %><p class="hint">No feedback yet.</p><% } %>
+  </div>
+  <div class="card">
+    <h3>Notes</h3>
+    <% if (can('srm_edit')) { %>
+    <form method="post" action="/srm/customers/<%= c.id %>/notes/add">
+      <label>Customer-related note</label><textarea name="note" rows="3" required></textarea>
+      <button>Add note</button>
+    </form>
+    <% } %>
+    <% notes.forEach(n => { %>
+      <div class="lr"><span style="white-space:pre-wrap"><%= n.note %></span>
+      <span class="hint"><%= (n.created_at || '').slice(0, 10) %> - <%= n.created_by %></span>
+      <% if (can('srm_delete')) { %><form method="post" action="/srm/notes/<%= n.id %>/delete" style="display:inline"><input type="hidden" name="back" value="<%= here %>"><button class="small">x</button></form><% } %></div>
+    <% }) %>
+    <% if (!notes.length) { %><p class="hint">No notes yet.</p><% } %>
+  </div>
+</div>
+<div class="card" id="invcard"><h3>Invoices</h3>
+  <p class="hint" id="invinfo">Loading...</p>
+  <div class="camrow"><button type="button" id="invmake">Create invoice for unbilled products</button><a class="btn gray" id="invstmt" target="_blank" style="display:inline-block;padding:10px 16px;border-radius:12px;text-decoration:none">Statement (all purchases and payments)</a></div>
+  <div id="invmsg"></div>
+  <table id="invtab" style="display:none"><thead><tr><th>Invoice no</th><th>Date</th><th>Items</th><th>Total</th><th></th></tr></thead><tbody></tbody></table>
+</div>
+<script>/* OPT-CUSTINV-UI */
+(function () {
+  var CID = <%= c.id %>;
+  function $(id) { return document.getElementById(id); }
+  function mk(tag, txt) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  $('invstmt').href = '/invoice/statement/customer/' + CID;
+  function say(t, good) { var x = $('invmsg'); x.className = 'box ' + (good ? 'ok' : 'bad'); x.textContent = t; }
+  function load() {
+    return fetch('/api/crm/customer/' + CID + '/invoices', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { $('invinfo').textContent = j.msg || 'Could not load.'; return; }
+      var u = j.unbilled;
+      $('invinfo').textContent = 'Customer ID: C-' + String(CID).padStart(4, '0') + '  |  Invoices made: ' + j.invoices.length + '  |  Products without invoice: ' + u.count + (u.count ? ' (' + tk(u.total) + ')' : '');
+      $('invmake').disabled = !u.count;
+      var tb = document.querySelector('#invtab tbody'); tb.innerHTML = '';
+      $('invtab').style.display = j.invoices.length ? '' : 'none';
+      j.invoices.forEach(function (v) {
+        var tr = document.createElement('tr');
+        tr.appendChild(mk('td', v.invoice_no)); tr.appendChild(mk('td', v.created_at)); tr.appendChild(mk('td', String(v.n))); tr.appendChild(mk('td', tk(v.total)));
+        var td = document.createElement('td'), a = mk('a', 'Open / Print / WhatsApp'); a.href = '/sell/invoice/' + encodeURIComponent(v.invoice_no); a.target = '_blank'; td.appendChild(a); tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    }).catch(function (e) { $('invinfo').textContent = 'Could not load: ' + e.message; });
+  }
+  $('invmake').onclick = function () {
+    var b = this; b.disabled = true;
+    fetch('/api/crm/customer/' + CID + '/make-invoice', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok) { say('Invoice created: ' + j.invoice_no, true); window.open(j.url, '_blank'); } else say(j.msg, false);
+      return load();
+    }).catch(function (e) { say('Error: ' + e.message, false); b.disabled = false; });
+  };
+  load();
+})();
+</script>
+<%- include('partials/footer') %>

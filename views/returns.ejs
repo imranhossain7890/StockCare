@@ -1,0 +1,315 @@
+<%- include('partials/header', {title:'ReturnDesk'}) %>
+<h2>ReturnDesk</h2>
+<!-- OPT-TRAY -->
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" id="mSingle">Single product</button><button type="button" id="mTray" class="gray">Tray (lot)</button></div>
+<div class="card" id="traycard" style="display:none">
+  <h3 style="margin-top:0">Tray: scan many products, then return / refund them together</h3>
+  <label>1. Scan each product (serial / MAC). Every scan drops the unit into the tray</label>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="tcode" type="text" autocomplete="off" placeholder="Scan serial / MAC (Enter adds it)" style="flex:1 1 260px"><button type="button" id="tadd">Add to tray</button><button type="button" id="tclr" class="gray">Empty tray</button></div>
+  <div id="tmsg" style="margin-top:10px"></div>
+  <div id="tlist" style="margin-top:12px"></div>
+  <div id="tform" style="display:none">
+    <h3>2. Condition and reason for the whole tray</h3>
+    <div class="row">
+      <div><label>Did the products come back?</label><select id="trmode"><option value="back_good">Yes, in good condition: put back in stock (shows "Returned" in Inventory)</option><option value="back_damaged">Yes, but damaged / defective: keep out of stock</option><option value="refund_only">No, refund only (nothing shows in Inventory)</option></select></div>
+      <div><label>Reason (required)</label><select id="trreason"><option>Customer changed mind</option><option>Defective / not working</option><option>Wrong item delivered</option><option>Damaged in transit</option><option>Other</option></select></div>
+      <div><label>Details (needed if Other)</label><input id="trdet" type="text" maxlength="150"></div>
+      <div><label>Money handed back by</label><select id="trmeth"><option>Cash</option><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Other</option></select></div>
+      <div><label>Note (optional)</label><input id="trnote" type="text" maxlength="300"></div>
+    </div>
+    <div class="box" id="tprev" style="margin:12px 0"></div>
+    <button type="button" id="tgo">Confirm tray return / refund</button>
+  </div>
+  <div id="tres" style="margin-top:12px"></div>
+</div>
+<!-- END-OPT-TRAY -->
+<p class="hint">Scan a product that came back. Check its warranty, then return/refund it, replace it, or reject the request. A reason is required every time. Stock, customer dues and the dashboard update by themselves.</p>
+<div class="card">
+  <label>1. Scan the product (serial / MAC)</label>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="code" type="text" autocomplete="off" placeholder="Scan or type serial / MAC" autofocus style="flex:1 1 260px"><button type="button" id="find">Find</button><button type="button" id="clr" class="gray">Clear</button></div>
+  <div id="smsg" style="margin-top:10px"></div>
+</div>
+<div class="card" id="work" style="display:none">
+  <h3 style="margin-top:0">2. Product details <span id="wchip"></span></h3>
+  <table id="det" style="margin-bottom:10px"></table>
+  <div id="oldret"></div>
+  <div id="actwrap">
+    <h3>3. What does the customer want?</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" id="tabs"><button type="button" data-t="refund">Return / Refund</button><button type="button" data-t="replace" class="gray">Replace</button><button type="button" data-t="reject" class="gray">Reject request</button></div>
+    <div id="t-refund">
+      <div class="row">
+        <div><label>Did the product come back?</label><select id="rmode"><option value="back_good">Yes, in good condition: put back in stock (shows "Returned" in Inventory)</option><option value="back_damaged">Yes, but damaged / defective: keep out of stock</option><option value="refund_only">No, refund only (nothing shows in Inventory)</option></select></div>
+        <div><label>Refund amount (Tk)</label><input id="ramt" type="number" min="0" step="0.01"></div>
+        <div><label>Reason (required)</label><select id="rreason"><option>Defective / not working</option><option>Wrong item delivered</option><option>Customer changed mind</option><option>Damaged in transit</option><option>Other</option></select></div>
+        <div><label>Details (needed if Other)</label><input id="rdet" type="text" maxlength="150"></div>
+        <div id="rmwrap"><label>Money handed back by</label><select id="rmeth"><option>Cash</option><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Other</option></select></div>
+        <div><label>Note (optional)</label><input id="rnote" type="text" maxlength="300"></div>
+      </div>
+      <div class="box" id="rprev" style="margin:12px 0"></div>
+      <button type="button" id="rgo">Confirm return / refund</button>
+    </div>
+    <div id="t-replace" style="display:none">
+      <div class="box" id="rpwarn" style="margin-bottom:12px"></div>
+      <label>Scan the replacement unit (must be in stock)</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="ncode" type="text" autocomplete="off" placeholder="Scan the new unit" style="flex:1 1 260px"><button type="button" id="nfind" class="gray">Check</button></div>
+      <div id="nbox" style="margin:10px 0"></div>
+      <div class="row">
+        <div id="xwrap"><label>Customer pays for the new unit (Tk)</label><input id="xamt" type="number" min="0" step="0.01" value="0"></div>
+        <div><label>Reason (required)</label><select id="preason"><option>Defective / not working</option><option>Wrong item delivered</option><option>Damaged in transit</option><option>Other</option></select></div>
+        <div><label>Details (needed if Other)</label><input id="pdet" type="text" maxlength="150"></div>
+        <div><label>Note (optional)</label><input id="pnote" type="text" maxlength="300"></div>
+      </div>
+      <button type="button" id="pgo" style="margin-top:12px">Confirm replacement</button>
+    </div>
+    <div id="t-reject" style="display:none">
+      <div class="row">
+        <div><label>The customer asked for</label><select id="jkind"><option value="refund">Refund</option><option value="replace">Replacement</option><option value="return">Return</option></select></div>
+        <div style="flex:2 1 300px"><label>Why is it rejected? (required)</label><input id="jreason" type="text" maxlength="300" placeholder="Example: out of warranty, physical damage" style="width:100%"></div>
+      </div>
+      <button type="button" id="jgo" style="margin-top:12px" class="gray">Save as rejected</button>
+    </div>
+    <div id="amsg" style="margin-top:12px"></div>
+  </div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">All returns, refunds, replacements and rejected requests</h3>
+  <div class="row">
+    <div><label>Search</label><input id="fq" type="text" placeholder="Product, serial, customer, reason"></div>
+    <div><label>Type</label><select id="fk"><option value="">All</option><option value="refund">Returns / refunds</option><option value="replace">Replacements</option><option value="rejected">Rejected</option></select></div>
+    <div><label>From</label><input id="ff" type="date"></div>
+    <div><label>To</label><input id="ft" type="date"></div>
+    <div><button type="button" id="fgo">Apply</button></div>
+  </div>
+  <div style="overflow-x:auto;margin-top:12px" id="lst"></div>
+</div>
+<script>
+(function () {
+  var cur = null, newIt = null, busy = false;
+  function $(id) { return document.getElementById(id); }
+  function mk(tag, txt, st) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (st) e.style.cssText = st; return e; }
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function req(u, b) { var o = { credentials: 'same-origin' }; if (b) { o.method = 'POST'; o.headers = { 'Content-Type': 'application/json' }; o.body = JSON.stringify(b); } return fetch(u, o).then(function (r) { return r.json(); }).catch(function () { return { ok: false, msg: 'Network problem. Please try again.' }; }); }
+  function say(id, good, text) { var e = $(id); e.className = 'box ' + (good ? 'ok' : 'bad'); e.style.whiteSpace = 'pre-line'; e.textContent = text; }
+  function clear(id) { var e = $(id); e.className = ''; e.textContent = ''; }
+  function reasonOf(sel, det) { var r = $(sel).value, d = $(det).value.trim(); if (r === 'Other') { if (d.length < 3) return ''; return 'Other: ' + d; } return d ? r + ' - ' + d : r; }
+  function badge(t, bad) { var s = mk('span', t); s.className = 'badge ' + (bad ? 'b-off' : 'b-ok'); return s; }
+
+  function loadList() {
+    var q = '?q=' + encodeURIComponent($('fq').value) + '&kind=' + encodeURIComponent($('fk').value) + '&from=' + encodeURIComponent($('ff').value) + '&to=' + encodeURIComponent($('ft').value);
+    req('/api/returns/list' + q).then(function (j) {
+      var box = $('lst'); box.innerHTML = '';
+      if (!j.ok) { box.appendChild(mk('p', j.msg || 'Could not load the list.')); return; }
+      if (!j.rows.length) { box.appendChild(mk('p', 'Nothing here yet. Scan a product above to start.')); return; }
+      var t = document.createElement('table'), h = document.createElement('tr');
+      ['Ref', 'Date', 'Type', 'Product', 'Customer', 'Warranty', 'Money', 'Result', 'Reason', 'By'].forEach(function (x) { h.appendChild(mk('th', x)); });
+      t.appendChild(h);
+      j.rows.forEach(function (r) {
+        var tr = document.createElement('tr'), ok = r.decision === 'approved';
+        tr.appendChild(mk('td', r.ref)); tr.appendChild(mk('td', String(r.at || '').slice(0, 16)));
+        var c = mk('td'); c.appendChild(badge(!ok ? 'Rejected ' + r.kind : r.kind === 'refund' ? (r.came_back ? 'Returned' : 'Refund only') : 'Replace', !ok)); tr.appendChild(c);
+        var p = mk('td', r.product_name); p.appendChild(mk('div', r.codes, 'font-size:12px;opacity:.7')); tr.appendChild(p);
+        tr.appendChild(mk('td', r.customer_name || '-'));
+        tr.appendChild(mk('td', r.in_warranty ? 'In warranty' : 'No warranty'));
+        var m = '-';
+        if (ok && r.kind === 'refund') m = 'Refund ' + tk(r.refund_amount) + (r.credit_applied > 0 ? ' (due cleared ' + tk(r.credit_applied) + ', cash ' + tk(r.cash_refund) + ')' : '');
+        else if (ok && r.kind === 'replace') m = r.extra_paid > 0 ? 'Customer paid ' + tk(r.extra_paid) : 'Free replacement';
+        tr.appendChild(mk('td', m));
+        var s = '-';
+        if (ok && r.kind === 'refund') s = r.item_state === 'in_stock' ? 'Back in stock' : r.item_state === 'defective' ? 'Defective, not in stock' : 'Product not returned';
+        else if (ok && r.kind === 'replace') s = 'New: ' + r.new_product_name + (r.new_codes ? ' [' + r.new_codes + ']' : '');
+        tr.appendChild(mk('td', s));
+        tr.appendChild(mk('td', r.reason + (r.note ? ' (' + r.note + ')' : ''), 'font-weight:600'));
+        tr.appendChild(mk('td', r.user));
+        t.appendChild(tr);
+      });
+      box.appendChild(t);
+    });
+  }
+  function setTab(t) {
+    ['refund', 'replace', 'reject'].forEach(function (x) { $('t-' + x).style.display = x === t ? '' : 'none'; });
+    Array.prototype.forEach.call($('tabs').children, function (b) { b.className = b.getAttribute('data-t') === t ? '' : 'gray'; });
+    clear('amsg');
+  }
+  $('tabs').addEventListener('click', function (e) { var t = e.target.getAttribute && e.target.getAttribute('data-t'); if (t) setTab(t); });
+  function reset() { cur = null; newIt = null; $('work').style.display = 'none'; $('code').value = ''; clear('smsg'); clear('amsg'); $('ncode').value = ''; $('nbox').innerHTML = ''; $('xamt').value = '0'; ['rnote', 'pnote', 'jreason', 'rdet', 'pdet'].forEach(function (i) { $(i).value = ''; }); setTab('refund'); $('code').focus(); }
+  function preview() {
+    if (!cur) return;
+    var amt = Number($('ramt').value) || 0, p = $('rprev'), credit = cur.pay === 'due' ? Math.min(amt, Math.max(cur.balance, 0)) : 0, cash = Math.round((amt - credit) * 100) / 100;
+    p.innerHTML = '';
+    p.appendChild(mk('div', cur.pay === 'due' ? 'Credit (due) sale. The customer still owes ' + tk(cur.balance) + '. Taken off the due: ' + tk(credit) + '.' : 'Cash sale.'));
+    p.appendChild(mk('div', 'Money to hand back to the customer: ' + tk(cash), 'font-weight:700'));
+    p.appendChild(mk('div', 'The sale is cancelled, so sales and profit on the dashboard go down by ' + tk(cur.sold_price) + '.'));
+    $('rmwrap').style.display = cash > 0 ? '' : 'none';
+  }
+  $('ramt').addEventListener('input', preview);
+  function drow(t, k, v) { var tr = document.createElement('tr'); tr.appendChild(mk('th', k, 'width:170px')); var td = mk('td'); if (typeof v === 'string') td.textContent = v; else td.appendChild(v); tr.appendChild(td); t.appendChild(tr); }
+  function render() {
+    var it = cur, d = $('det'); d.innerHTML = ''; $('work').style.display = '';
+    drow(d, 'Product', it.name); drow(d, 'Serial / MAC', it.codes || '-');
+    drow(d, 'Status', it.status === 'sold' ? 'Sold' : it.status === 'in_stock' ? 'In stock' : it.status);
+    drow(d, 'Customer', it.customer || '-'); drow(d, 'Invoice', it.invoice_no || '-');
+    drow(d, 'Sold on', String(it.sold_at || '-').slice(0, 16)); drow(d, 'Price paid', tk(it.sold_price));
+    var wc = $('wchip'); wc.innerHTML = '';
+    var w = it.status !== 'sold' ? 'Not a sold item' : it.warranty.state === 'active' ? 'In warranty (' + it.warranty.days + ' day(s) left)' : it.warranty.state === 'expired' ? 'Warranty expired ' + it.warranty.days + ' day(s) ago' : 'No warranty on this sale';
+    wc.appendChild(badge(w, it.warranty.state !== 'active'));
+    drow(d, 'Warranty until', it.warranty_expiry || '-');
+    drow(d, 'Payment', it.pay === 'due' ? 'Credit (due) sale. Customer owes ' + tk(it.balance) : 'Cash sale');
+    var oh = $('oldret'); oh.innerHTML = '';
+    if (it.history.length) { var b = mk('div', 'This unit already has history: ' + it.history.map(function (h) { return h.ref + ' (' + (h.decision === 'rejected' ? 'rejected ' : '') + h.kind + ', ' + String(h.at).slice(0, 10) + ', reason: ' + h.reason + ')'; }).join('; ')); b.className = 'box bad'; b.style.marginBottom = '10px'; oh.appendChild(b); }
+    var ok = it.status === 'sold'; $('actwrap').style.display = ok ? '' : 'none';
+    if (!ok) { var m = mk('div', 'This unit is not marked as sold, so it cannot be returned, refunded or replaced.'); m.className = 'box bad'; oh.appendChild(m); }
+    $('ramt').value = it.sold_price;
+    var rw = $('rpwarn');
+    if (it.warranty.state === 'active') { rw.textContent = 'In warranty: the replacement is free. The faulty unit is marked defective (not counted in stock). The new unit takes over the same sale and the remaining warranty.'; $('xwrap').style.display = 'none'; }
+    else { rw.textContent = (it.warranty.state === 'expired' ? 'The warranty has expired. ' : 'This sale had no warranty. ') + 'A replacement is a new sale: enter what the customer pays for the new unit.'; $('xwrap').style.display = ''; }
+    setTab('refund'); preview();
+  }
+  function find() {
+    var c = $('code').value.trim(); if (!c) { say('smsg', false, 'Scan or type the serial / MAC first.'); return; }
+    clear('smsg'); clear('amsg');
+    req('/api/returns/lookup', { code: c }).then(function (j) {
+      if (!j.ok) { cur = null; $('work').style.display = 'none'; say('smsg', false, j.msg || 'Not found.'); $('code').select(); return; }
+      cur = j.item; newIt = null; $('nbox').innerHTML = ''; $('ncode').value = ''; render();
+    });
+  }
+  $('find').addEventListener('click', find);
+  $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } });
+  $('clr').addEventListener('click', reset);
+  function nfind() {
+    var c = $('ncode').value.trim(); if (!c) return;
+    req('/api/returns/lookup-new', { code: c }).then(function (j) {
+      var b = $('nbox'); b.innerHTML = ''; newIt = null;
+      if (!j.ok) { b.className = 'box bad'; b.textContent = j.msg || 'Not available.'; return; }
+      newIt = j.item; b.className = 'box ok'; b.textContent = 'Replacement: ' + newIt.name + ' [' + newIt.codes + '] list price ' + tk(newIt.sell_price);
+      if (cur && cur.warranty.state !== 'active' && !Number($('xamt').value)) $('xamt').value = newIt.sell_price;
+    });
+  }
+  $('nfind').addEventListener('click', nfind);
+  $('ncode').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); nfind(); } });
+  function finish(text) { say('smsg', true, text); $('work').style.display = 'none'; cur = null; $('code').value = ''; $('code').focus(); loadList(); }
+  function run(btn, url, body, okText) {
+    busy = true; btn.disabled = true;
+    req(url, body).then(function (j) { busy = false; btn.disabled = false; if (!j.ok) { say('amsg', false, j.msg || 'Could not save.'); return; } finish(okText(j)); });
+  }
+  $('rgo').addEventListener('click', function () {
+    if (!cur || busy) return;
+    var amt = Number($('ramt').value), why = reasonOf('rreason', 'rdet');
+    if (!(amt >= 0)) { say('amsg', false, 'Enter a valid refund amount.'); return; }
+    if (!why) { say('amsg', false, 'Write the reason in the Details box.'); return; }
+    if (!window.confirm('Refund ' + tk(amt) + ' for ' + cur.name + '?\n\nThe sale will be cancelled and the dashboard money will change.')) return;
+    run($('rgo'), '/api/returns/refund', { item_id: cur.id, amount: amt, mode: $('rmode').value, reason: why, note: $('rnote').value, method: $('rmeth').value }, function (j) {
+      var t = 'Saved ' + j.ref + '. Refund ' + tk(j.amount) + ' for ' + j.name + '. Reason: ' + why + '.';
+      if (j.credit > 0) t += '\nCleared from the customer due: ' + tk(j.credit) + '.';
+      if (j.cash > 0) t += '\nHand back to the customer: ' + tk(j.cash) + ' (' + j.method + ').';
+      return t + (j.status === 'in_stock' ? '\nThe unit is back in stock (tagged Returned in Inventory).' : j.status === 'defective' ? '\nThe unit is marked defective (not in stock).' : '\nProduct not returned: nothing shows in Inventory.');
+    });
+  });
+  $('pgo').addEventListener('click', function () {
+    if (!cur || busy) return;
+    if (!newIt) { say('amsg', false, 'Scan the replacement unit and press Check first.'); return; }
+    var why = reasonOf('preason', 'pdet'); if (!why) { say('amsg', false, 'Write the reason in the Details box.'); return; }
+    var inw = cur.warranty.state === 'active', x = Number($('xamt').value) || 0;
+    if (!window.confirm('Replace ' + cur.name + ' with ' + newIt.name + (inw ? ' (free, in warranty)' : ' (customer pays ' + tk(x) + ')') + '?')) return;
+    run($('pgo'), '/api/returns/replace', { item_id: cur.id, new_code: $('ncode').value, extra: x, reason: why, note: $('pnote').value }, function (j) {
+      return 'Saved ' + j.ref + '. ' + j.old_name + ' replaced with ' + j.new_name + (j.in_warranty ? ' (free, in warranty).' : '. Customer paid ' + tk(j.extra) + '.') + ' Reason: ' + why + '.';
+    });
+  });
+  $('jgo').addEventListener('click', function () {
+    if (!cur || busy) return;
+    var r = $('jreason').value.trim(); if (r.length < 3) { say('amsg', false, 'Write why the request is rejected.'); return; }
+    run($('jgo'), '/api/returns/reject', { item_id: cur.id, kind: $('jkind').value, reason: r }, function (j) { return 'Saved ' + j.ref + ' as rejected. Reason: ' + r + '. Nothing changed in stock or money.'; });
+  });
+  /* OPT-TRAY */
+  var tray = [];
+  function beep(ok) { try { var A = window.AudioContext || window.webkitAudioContext; if (!A) return; var c = new A(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = ok ? 880 : 220; g.gain.value = 0.08; o.start(); setTimeout(function () { try { o.stop(); c.close(); } catch (e) {} }, ok ? 90 : 300); } catch (e) {} }
+  function showMode(m) {
+    var t = m === 'tray';
+    $('traycard').style.display = t ? '' : 'none';
+    $('code').closest('.card').style.display = t ? 'none' : '';
+    if (t) $('work').style.display = 'none'; else if (cur) $('work').style.display = '';
+    $('mSingle').className = t ? 'gray' : ''; $('mTray').className = t ? '' : 'gray';
+    if (t) $('tcode').focus(); else $('code').focus();
+  }
+  function tprev() {
+    var total = 0, due = 0; tray.forEach(function (u) { total += u.sold_price; if (u.pay === 'due') due++; });
+    var p = $('tprev'); p.innerHTML = '';
+    p.appendChild(mk('div', 'Total refund: ' + tk(total) + ' for ' + tray.length + ' unit(s). Each unit gets its own RET- number.', 'font-weight:700'));
+    if (due) p.appendChild(mk('div', due + ' unit(s) are credit (due) sales: their amount is taken off the customer due first, only the rest is handed back.'));
+    p.appendChild(mk('div', 'The sales are cancelled, so sales and profit on the dashboard go down by ' + tk(total) + '.'));
+  }
+  function trender() {
+    var box = $('tlist'); box.innerHTML = '';
+    $('tform').style.display = tray.length ? '' : 'none';
+    if (!tray.length) { box.appendChild(mk('p', 'The tray is empty. Scan the first product.')); return; }
+    var cats = {}, order = [], grand = 0;
+    tray.forEach(function (u) { var c = u.category || 'No category'; if (!cats[c]) { cats[c] = {}; order.push(c); } (cats[c][u.name] = cats[c][u.name] || []).push(u); });
+    order.sort();
+    order.forEach(function (c) {
+      var names = Object.keys(cats[c]).sort(), n = 0, sum = 0;
+      names.forEach(function (p) { cats[c][p].forEach(function (u) { n++; sum += u.sold_price; }); });
+      grand += sum;
+      var cb = mk('div', null, 'border:1px solid rgba(128,128,128,.4);border-radius:8px;padding:10px;margin-bottom:10px');
+      cb.appendChild(mk('div', c + ' - ' + n + ' unit(s) - ' + tk(sum), 'font-weight:700;margin-bottom:6px'));
+      names.forEach(function (p) {
+        var us = cats[c][p], ps = 0; us.forEach(function (u) { ps += u.sold_price; });
+        cb.appendChild(mk('div', p + '  x' + us.length + ' - ' + tk(ps), 'font-weight:600;margin:6px 0 2px 8px'));
+        us.forEach(function (u) {
+          var line = mk('div', null, 'display:flex;gap:10px;align-items:center;margin:2px 0 2px 24px;font-size:13px');
+          line.appendChild(mk('span', u.codes + ' - ' + tk(u.sold_price) + (u.customer ? ' - ' + u.customer : ''), 'flex:1 1 auto'));
+          var x = mk('button', 'x'); x.type = 'button'; x.className = 'gray'; x.title = 'Remove from tray'; x.style.cssText = 'padding:2px 10px'; x.setAttribute('data-id', String(u.id)); line.appendChild(x);
+          cb.appendChild(line);
+        });
+      });
+      box.appendChild(cb);
+    });
+    box.appendChild(mk('div', 'Tray total: ' + tray.length + ' unit(s), refund ' + tk(grand), 'font-weight:700'));
+    tprev();
+  }
+  function tadd() {
+    var c = $('tcode').value.trim(); if (!c) return;
+    $('tcode').value = ''; $('tcode').focus();
+    req('/api/returns/tray-add', { code: c }).then(function (j) {
+      if (!j.ok) { beep(false); say('tmsg', false, j.msg || 'Could not add.'); return; }
+      for (var i = 0; i < tray.length; i++) if (tray[i].id === j.item.id) { beep(false); say('tmsg', false, 'Already in the tray: ' + j.item.name + ' [' + j.item.codes + ']'); return; }
+      tray.push(j.item); beep(true); clear('tres');
+      say('tmsg', true, 'Added: ' + j.item.name + ' [' + j.item.codes + '] - ' + tk(j.item.sold_price));
+      trender();
+    });
+  }
+  $('mSingle').addEventListener('click', function () { showMode('single'); });
+  $('mTray').addEventListener('click', function () { showMode('tray'); });
+  $('tadd').addEventListener('click', tadd);
+  $('tcode').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tadd(); } });
+  $('tclr').addEventListener('click', function () { tray = []; clear('tmsg'); clear('tres'); trender(); $('tcode').focus(); });
+  $('tlist').addEventListener('click', function (e) { var id = e.target.getAttribute && e.target.getAttribute('data-id'); if (!id) return; tray = tray.filter(function (u) { return String(u.id) !== id; }); trender(); $('tcode').focus(); });
+  $('tgo').addEventListener('click', function () {
+    if (!tray.length || busy) return;
+    var why = reasonOf('trreason', 'trdet'); if (!why) { say('tres', false, 'Write the reason in the Details box.'); return; }
+    var total = 0; tray.forEach(function (u) { total += u.sold_price; });
+    if (!window.confirm('Refund ' + tray.length + ' unit(s), total ' + tk(total) + '?\n\nEvery sale will be cancelled and the dashboard money will change.')) return;
+    busy = true; $('tgo').disabled = true;
+    var ids = tray.map(function (u) { return u.id; });
+    req('/api/returns/tray-refund', { ids: ids, mode: $('trmode').value, reason: why, note: $('trnote').value, method: $('trmeth').value }).then(function (j) {
+      busy = false; $('tgo').disabled = false;
+      if (!j.ok) { say('tres', false, j.msg || 'Could not save.'); return; }
+      var okIds = {}, lines = [], tot = 0, cash = 0, cred = 0, codesOf = {};
+      tray.forEach(function (u) { codesOf[u.id] = u.codes; });
+      j.done.forEach(function (d) { okIds[d.id] = 1; tot += d.amount; cash += d.cash; cred += d.credit; lines.push(d.ref + '  ' + d.name + '  ' + tk(d.amount)); });
+      tray = tray.filter(function (u) { return !okIds[u.id]; });
+      var t = 'Saved ' + j.done.length + ' return(s). Total refund ' + tk(tot) + '. Reason: ' + why + '.';
+      if (cred > 0) t += '\nCleared from customer dues: ' + tk(cred) + '.';
+      if (cash > 0) t += '\nHand back to customers: ' + tk(cash) + ' (' + $('trmeth').value + ').';
+      if (lines.length) t += '\n' + lines.join('\n');
+      if (j.failed.length) t += '\n\nNOT saved (' + j.failed.length + '), still in the tray:\n' + j.failed.map(function (f) { return (codesOf[f.id] || f.id) + ': ' + f.msg; }).join('\n');
+      say('tres', !j.failed.length, t); trender(); loadList(); $('tcode').focus();
+    });
+  });
+  trender();
+  /* END-OPT-TRAY */
+  $('fgo').addEventListener('click', loadList);
+  $('fq').addEventListener('keydown', function (e) { if (e.key === 'Enter') loadList(); });
+  loadList();
+})();
+</script>
+<%- include('partials/footer') %>
+<%# END-RETURNDESK %>

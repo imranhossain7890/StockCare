@@ -1,0 +1,207 @@
+<%- include('partials/header', {title:'Due Collection'}) %>
+<h2>Due Collection</h2>
+<div id="dmsg"></div>
+<div id="dsum" style="display:flex;flex-wrap:wrap;gap:12px;margin:10px 0"></div>
+<div class="card"><b>Customers</b>
+  <div class="row">
+    <div><label>Search name or phone</label><input id="dq" autocomplete="off" placeholder="Type to search..."></div>
+    <div><label style="display:flex;gap:6px;align-items:center;margin-top:24px"><input type="checkbox" id="dall" style="width:auto;margin:0"> Also show customers with no due</label></div>
+  </div>
+  <table id="dtab"><thead><tr><th>Customer</th><th>Phone</th><th>Total taken</th><th>Paid</th><th>Due now</th><th>Last activity</th><th></th></tr></thead><tbody></tbody></table>
+  <p class="hint" id="dempty" style="display:none">No customer has a due right now.</p>
+</div>
+<div class="card" id="dpanel" style="display:none">
+  <b id="pname" style="font-size:18px"></b> <span id="pphone" class="hint"></span>
+  <div style="display:flex;flex-wrap:wrap;gap:18px;margin:10px 0">
+    <div><label>Total taken</label><b id="ptaken"></b></div>
+    <div><label>Total paid</label><b id="ppaid" style="color:#34e0a1"></b></div>
+    <div><label>Due now</label><b id="pdue" style="color:#ff6b7a;font-size:20px"></b></div>
+  </div>
+  <div class="row">
+    <div><label>Amount received</label><input id="pamt" type="number" step="0.01" min="0"></div>
+    <div><label>Method</label><select id="pmethod"><option value="">-- No method (optional) --</option><option>Cash</option><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Other</option></select></div>
+  </div>
+  <div id="pproofwrap" style="display:none"><label>Payment proof (receipt number or bKash/Nagad transaction ID)</label><input id="pproof" autocomplete="off" maxlength="120" placeholder="e.g. TrxID 9A7B6C5D or Receipt 1024"></div>
+  <label>Discount (optional, Tk) - cash received will be less, this goes to Operational Cost</label><input id="pdisc" type="number" step="0.01" min="0" placeholder="0"><label>Note (optional)</label><input id="pnote" autocomplete="off" placeholder="e.g. paid by his brother">
+  <div class="camrow" style="margin-top:10px"><button type="button" id="pfull">Fill full due</button><button type="button" id="ppay">Save payment</button><button type="button" id="pclose">Close</button><button type="button" id="pstmt" onclick="if(window.__cid)window.open('/invoice/statement/customer/'+window.__cid,'_blank')">Statement</button></div>
+  <p><b>History</b></p>
+  <table id="htab"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Invoice</th><th>Method</th><th>Proof</th><th>Note</th><th>By</th><th></th></tr></thead><tbody></tbody></table>
+</div>
+<% if (isAdmin) { %>
+<div class="card"><b>Add old / opening due</b>
+  <p class="hint">For customers who already owe you from before. Type the name (pick from the list), the amount and press Add. Use this once per customer.</p>
+  <div class="row">
+    <div><label>Customer</label><input id="ocust" list="ocustlist" autocomplete="off"><datalist id="ocustlist"></datalist></div>
+    <div><label>Old due amount</label><input id="oamt" type="number" step="0.01" min="0"></div>
+  </div>
+  <label>Note (optional)</label><input id="onote" autocomplete="off">
+  <div class="camrow" style="margin-top:10px"><button type="button" id="oadd">Add old due</button></div>
+</div>
+<% } %>
+<script>
+(function () {
+  var IS_ADMIN = <%= isAdmin ? 'true' : 'false' %>;
+  var rows = [], cur = null;
+  function $(id) { return document.getElementById(id); }
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toFixed(2); }
+  function mk(tag, txt, st) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (st) e.style.cssText = st; return e; }
+  function jget(u) { return fetch(u).then(function (r) { return r.json(); }); }
+  function jpost(u, b) { return fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); }
+  function say(m, ok) { var x = $('dmsg'); x.className = 'box ' + (ok ? 'ok' : 'bad'); x.textContent = m; }
+  function card(label, val, color) {
+    var c = mk('div', null, 'border:1px solid rgba(127,127,127,.3);border-radius:10px;padding:12px 16px;min-width:170px');
+    c.appendChild(mk('div', label, 'font-size:12px;opacity:.7'));
+    c.appendChild(mk('div', val, 'font-size:22px;font-weight:700;color:' + color));
+    return c;
+  }
+  function draw() {
+    var q = $('dq').value.trim().toLowerCase(), all = $('dall').checked;
+    var tb = document.querySelector('#dtab tbody'); tb.innerHTML = '';
+    var n = 0;
+    rows.forEach(function (r) {
+      if (!all && r.due <= 0.004) return;
+      if (q && (r.name + ' ' + r.phone).toLowerCase().indexOf(q) < 0) return;
+      n++;
+      var tr = document.createElement('tr');
+      [r.name, r.phone, tk(r.taken), tk(r.paid)].forEach(function (t) { tr.appendChild(mk('td', t)); });
+      var d = mk('td', tk(r.due)); d.style.fontWeight = '700'; d.style.color = r.due > 0.004 ? '#ff6b7a' : '#34e0a1'; tr.appendChild(d);
+      tr.appendChild(mk('td', r.last_at ? r.last_at.slice(0, 16) : ''));
+      var td = document.createElement('td'); var b = mk('button', 'Open'); b.type = 'button';
+      b.onclick = function () { openCust(r.id); }; td.appendChild(b); tr.appendChild(td);
+      tb.appendChild(tr);
+    });
+    $('dempty').style.display = n ? 'none' : 'block';
+  }
+  function load() {
+    return jget('/api/dues/list').then(function (j) {
+      if (!j.ok) return;
+      rows = j.rows;
+      var s = $('dsum'); s.innerHTML = '';
+      s.appendChild(card('Total due (all customers)', tk(j.summary.total_due), '#ff6b7a'));
+      s.appendChild(card('Customers with due', String(j.summary.customers), 'inherit'));
+      s.appendChild(card('Collected today', tk(j.summary.today), '#34e0a1'));
+      s.appendChild(card('Collected this month', tk(j.summary.month), '#34e0a1'));
+      draw();
+    });
+  }
+  function openCust(id) {
+    return jget('/api/dues/customer/' + id).then(function (j) {
+      if (!j.ok) { say(j.msg, false); return; }
+      cur = j; window.__cid = j.customer.id;
+      $('dpanel').style.display = 'block';
+      $('pname').textContent = j.customer.name; $('pphone').textContent = j.customer.phone || '';
+      $('ptaken').textContent = tk(j.taken); $('ppaid').textContent = tk(j.paid); $('pdue').textContent = tk(j.due);
+      $('pamt').value = ''; $('pdisc').value = ''; $('pnote').value = ''; $('pproof').value = ''; $('pmethod').value = ''; $('pproofwrap').style.display = 'none';
+      var tb = document.querySelector('#htab tbody'); tb.innerHTML = '';
+      j.history.forEach(function (h) {
+        var tr = document.createElement('tr');
+        var isPay = h.kind === 'payment';
+        tr.appendChild(mk('td', (h.at || '').slice(0, 16)));
+        tr.appendChild(mk('td', isPay ? (h.method === 'Discount' ? 'Discount given' : 'Payment received') : 'Due added', 'color:' + (isPay ? '#34e0a1' : '#ff6b7a')));
+        tr.appendChild(mk('td', (isPay ? '- ' : '+ ') + tk(h.amount)));
+        var it = mk('td', ''); if (h.invoice_no) { var ia = mk('a', h.invoice_no); ia.href = '/invoice/sale/' + encodeURIComponent(h.invoice_no); ia.target = '_blank'; ia.style.color = '#7cc4ff'; it.appendChild(ia); } tr.appendChild(it);
+        tr.appendChild(mk('td', h.method || '')); tr.appendChild(mk('td', h.proof || '')); /* OPT-PROOFCELL */
+        tr.appendChild(mk('td', h.note || ''));
+        var ut = mk('td', h.user || ''); if (isPay && h.method !== 'Discount') { var rb = mk('button', 'Receipt'); rb.type = 'button'; rb.className = 'sm'; rb.style.marginLeft = '8px'; rb.onclick = function () { window.open('/dues/receipt/' + h.id, '_blank'); }; ut.appendChild(rb); } tr.appendChild(ut);
+        var td = document.createElement('td');
+        if (IS_ADMIN) {
+          var b = mk('button', 'Delete'); b.type = 'button';
+          b.onclick = function () {
+            if (!confirm('Delete this entry? The due will change.')) return;
+            jpost('/api/dues/entry/' + h.id + '/delete').then(function () { load(); openCust(id); });
+          };
+          td.appendChild(b);
+        }
+        tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+      $('dpanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  $('dq').oninput = draw; $('dall').onchange = draw;
+  $('pclose').onclick = function () { $('dpanel').style.display = 'none'; cur = null; };
+  $('pfull').onclick = function () { if (cur) $('pamt').value = cur.due.toFixed(2); };
+  $('ppay').onclick = function () {
+    if (!cur) return;
+    var amt = Number($('pamt').value);
+    if (!(amt > 0)) { say('Enter the amount received.', false); return; }
+    var dsc = Number($('pdisc').value) || 0; if (dsc < 0) { say('Discount cannot be negative.', false); return; } if (amt + dsc > cur.due + 0.001) { say('Cash + discount is more than the due (' + tk(cur.due) + ').', false); return; } if (!confirm('Receive ' + tk(amt) + ' cash from ' + cur.customer.name + (dsc > 0 ? ' with discount ' + tk(dsc) + ' (due cleared: ' + tk(amt + dsc) + ')' : '') + '?')) return;
+    var b = this; b.disabled = true;
+    if ($('pmethod').value && !$('pproof').value.trim()) { say('Enter the payment proof (receipt number or transaction ID).', false); return; } /* OPT-PROOFSEND */
+    jpost('/api/dues/pay', { customer_id: cur.customer.id, amount: amt, method: $('pmethod').value, proof: $('pproof').value, discount: dsc, note: $('pnote').value })
+      .then(function (j) { say(j.msg, j.ok); if (j.ok) { window.showPaid(j); return load().then(function () { return openCust(cur.customer.id); }); } })
+      .catch(function (e) { say('Error: ' + e.message, false); })
+      .then(function () { b.disabled = false; });
+  };
+  if (IS_ADMIN) {
+    fetch('/api/srm/names').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+      var d = $('ocustlist'); if (!d || !Array.isArray(l)) return;
+      l.forEach(function (c) { var o = document.createElement('option'); o.value = c.name + (c.phone ? ' | ' + c.phone : ''); d.appendChild(o); });
+    }).catch(function () {});
+    $('oadd').onclick = function () {
+      var amt = Number($('oamt').value), cu = $('ocust').value.trim();
+      if (!cu || !(amt > 0)) { say('Type the customer and the old due amount.', false); return; }
+      if (!confirm('Add old due ' + tk(amt) + ' for ' + cu + '?')) return;
+      var b = this; b.disabled = true;
+      jpost('/api/dues/manual', { customer: cu, amount: amt, note: $('onote').value })
+        .then(function (j) { say(j.msg, j.ok); if (j.ok) { $('ocust').value = ''; $('oamt').value = ''; $('onote').value = ''; return load(); } })
+        .catch(function (e) { say('Error: ' + e.message, false); })
+        .then(function () { b.disabled = false; });
+    };
+  }
+  load().then(function () {
+    var m = location.search.match(/[?&]c=(\d+)/);
+    if (m) openCust(parseInt(m[1], 10));
+  });
+})();
+</script>
+<script>/* OPT-PAIDBOX */
+window.showPaid = function (j) {
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function mk(tag, txt, st) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (st) e.style.cssText = st; return e; }
+  var old = document.getElementById('optPaid'); if (old) old.parentNode.removeChild(old);
+  var ov = mk('div', '', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,16,.78)');
+  ov.id = 'optPaid';
+  function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); document.removeEventListener('keydown', esc); }
+  function esc(e) { if (e.key === 'Escape') close(); }
+  ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+  document.addEventListener('keydown', esc);
+  var bx = mk('div', '', 'width:100%;max-width:440px;border-radius:20px;padding:24px;background:linear-gradient(160deg,#0d1a36,#081226);border:1px solid rgba(124,196,255,.25);box-shadow:0 30px 80px -20px rgba(22,163,74,.5);color:#e6edf7');
+  bx.appendChild(mk('div', 'Payment saved', 'font-size:21px;font-weight:800;color:#34e0a1'));
+  bx.appendChild(mk('div', 'Received from ' + (j.customer || 'customer'), 'color:#8fa3c4;font-size:13px;margin:2px 0 12px'));
+  [['Received now', tk(j.paid), '#fff'], ['This customer paid this month', tk(j.cust_month), '#fff'], ['All customers paid this month', tk(j.all_month), '#fff'], ['Still due from this customer', tk(j.balance), j.balance > 0.004 ? '#ff8a96' : '#34e0a1']].forEach(function (x) {
+    var r = mk('div', '', 'display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14.5px;color:#cfdcf2');
+    r.appendChild(mk('span', x[0])); r.appendChild(mk('b', x[1], 'color:' + x[2])); bx.appendChild(r);
+  });
+  var ft = mk('div', '', 'display:flex;gap:10px;margin-top:18px;flex-wrap:wrap');
+  var p = mk('button', 'Print receipt', 'margin:0'); p.type = 'button'; p.onclick = function () { window.open('/dues/receipt/' + j.id, '_blank'); }; ft.appendChild(p);
+  var c = mk('button', 'Close', 'margin:0;background:rgba(255,255,255,.1);color:#d6e2f5;box-shadow:none'); c.type = 'button'; c.onclick = close; ft.appendChild(c);
+  bx.appendChild(ft); ov.appendChild(bx); document.body.appendChild(ov);
+};
+</script>
+<script>/* OPT-SHOWPAID */
+window.showPaid = function (j) {
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  var box = document.getElementById('dmsg');
+  box.className = 'box ok'; box.textContent = '';
+  var h = document.createElement('div'); h.style.cssText = 'font-weight:700;font-size:16px;margin-bottom:6px'; h.textContent = 'Payment saved - ' + (j.customer || ''); box.appendChild(h);
+  [['Received now', tk(j.paid)], ['From this customer this month', tk(j.cust_month)], ['From all customers this month', tk(j.all_month)], ['Still due from this customer', tk(j.balance)]].forEach(function (x) {
+    var r = document.createElement('div'); r.style.cssText = 'display:flex;justify-content:space-between;gap:20px;padding:3px 0';
+    var a = document.createElement('span'); a.textContent = x[0]; var b = document.createElement('b'); b.textContent = x[1];
+    r.appendChild(a); r.appendChild(b); box.appendChild(r);
+  });
+  if (j.id) {
+    var pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'Print receipt'; pb.style.marginTop = '10px';
+    pb.onclick = function () { window.open('/dues/receipt/' + j.id, '_blank'); };
+    box.appendChild(pb);
+  }
+  try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+};
+</script><script>/* OPT-PROOFUI */
+(function () {
+  var m = document.getElementById('pmethod'), w = document.getElementById('pproofwrap'), p = document.getElementById('pproof');
+  if (!m || !w) return;
+  m.addEventListener('change', function () { w.style.display = m.value ? '' : 'none'; if (!m.value && p) p.value = ''; });
+})();
+</script>
+<%- include('partials/footer') %>

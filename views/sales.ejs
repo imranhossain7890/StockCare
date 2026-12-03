@@ -1,0 +1,52 @@
+<%- include('partials/header', {title:'Sales'}) %>
+<h2>Sales report</h2><% if (user.perms.includes('export')) { %><p><a style="display:inline-block;padding:9px 16px;border-radius:99px;background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff;text-decoration:none;font-weight:600;font-size:14px" href="/export/sales.csv?from=<%= from %>&to=<%= to %>">Export to Excel</a></p><% } %>
+<form method="get" action="/sales" class="card row">
+  <div><label>From</label><input type="date" name="from" value="<%= from %>"></div>
+  <div><label>To</label><input type="date" name="to" value="<%= to %>"></div>
+  <div><button>Filter</button></div>
+</form>
+<% let sum = 0, cost = 0; rows.forEach(r => { sum += r.sold_price || 0; cost += r.buy_price || 0; }); %>
+<div class="cards">
+  <div class="card"><small>Items sold</small><b><%= rows.length %></b></div>
+  <div class="card"><small>Total sell</small><b><%= money(sum) %></b></div>
+  <div class="card"><small>Profit</small><b><%= money(sum - cost) %></b></div>
+</div>
+<table>
+<tr><th>Date</th><th>Product</th><th>Type</th><th>Codes</th><th>Customer</th><th>Price</th><th>Warranty until</th><th>Invoice</th><th></th></tr>
+<% rows.forEach(r => { %>
+<tr><td><%= r.sold_time || r.sold_at %></td><td><%= r.name %> <%= r.model %></td><td><%= r.category %></td><td><%= r.codes %></td><td><%= r.customer %></td>
+<td><%= money(r.sold_price) %></td><td><%= r.warranty_months ? r.warranty_expiry : 'None' %></td><td><% if (r.invoice_no) { %><a href="/sell/invoice/<%= r.invoice_no %>" target="_blank"><%= r.invoice_no %></a><% } else { %>-<% } %></td>
+<td><form method="post" action="/undo/<%= r.id %>" onsubmit="return confirm('Undo this sale and put item back in stock?')"><button class="small">Undo</button></form></td></tr>
+<% }) %>
+<% if (!rows.length) { %><tr><td colspan="9">No sales yet.</td></tr><% } %>
+</table>
+<script>/* OPT-TYPEFILTER */
+(function () {
+  var t = document.querySelector('table'); if (!t) return;
+  var ths = t.querySelectorAll('tr')[0].querySelectorAll('th'), ix = -1;
+  for (var i = 0; i < ths.length; i++) if (ths[i].textContent.trim() === 'Type') ix = i;
+  if (ix < 0) return;
+  var rows = Array.prototype.slice.call(t.querySelectorAll('tr')).slice(1), set = {};
+  rows.forEach(function (r) { var c = r.children[ix]; if (c && r.children.length > ix + 1) { var v = c.textContent.trim(); if (v) set[v] = 1; } });
+  var names = Object.keys(set).sort();
+  var wrap = document.createElement('div'); wrap.className = 'card';
+  var lb = document.createElement('label'); lb.textContent = 'Filter by product type'; wrap.appendChild(lb);
+  var sel = document.createElement('select'); sel.style.maxWidth = '320px';
+  var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'All types'; sel.appendChild(o0);
+  names.forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+  wrap.appendChild(sel);
+  var info = document.createElement('span'); info.className = 'hint'; info.style.marginLeft = '12px'; wrap.appendChild(info);
+  t.parentNode.insertBefore(wrap, t);
+  sel.onchange = function () {
+    var v = sel.value, n = 0;
+    rows.forEach(function (r) {
+      var c = r.children[ix];
+      if (!c || r.children.length <= ix + 1) return;
+      var show = !v || c.textContent.trim() === v;
+      r.style.display = show ? '' : 'none'; if (show) n++;
+    });
+    info.textContent = v ? (n + ' row(s) of type ' + v + ' (page shows the latest records)') : '';
+  };
+})();
+</script>
+<%- include('partials/footer') %>

@@ -1,0 +1,10 @@
+node_modules/
+runtime/
+data/
+backups/
+*.log
+*.db
+*.sqlite
+.env
+install-log.txt
+unins000.*

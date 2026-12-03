@@ -1,0 +1,147 @@
+<%- include('partials/header', {title:'Inventory'}) %>
+<h2>Inventory</h2><% if (user.perms.includes('export')) { %><p><a style="display:inline-block;padding:9px 16px;border-radius:99px;background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff;text-decoration:none;font-weight:600;font-size:14px" href="/export/inventory.csv?q=<%= encodeURIComponent(q) %>&status=<%= status %>">Export to Excel</a></p><% } %>
+<div style="display:flex;justify-content:flex-end;margin:-6px 0 10px"><button type="button" id="catmgr">Manage categories</button></div>
+<% var _c = (typeof counts === 'undefined' || !counts) ? null : counts; var _tab = function (v, label, n) { var on = (status === v); return '<a href="/inventory' + (v ? '?status=' + v : '') + '" style="display:inline-block;padding:9px 16px;border-radius:99px;text-decoration:none;font-weight:600;font-size:14px;color:#fff;border:1px solid rgba(124,196,255,.35);background:' + (on ? 'linear-gradient(135deg,#16a34a,#4ade80)' : 'rgba(255,255,255,.06)') + '">' + label + (n === null ? '' : ' (' + n + ')') + '</a>'; }; %>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px"><%- _tab('', 'All', _c ? (_c.in_stock || 0) + (_c.sold || 0) : null) %><%- _tab('in_stock', 'In stock list', _c ? (_c.in_stock || 0) : null) %><%- _tab('sold', 'Stock out (sold) list', _c ? (_c.sold || 0) : null) %></div>
+<form method="get" action="/inventory" class="card row">
+  <div><label>Search (code or product)</label><input name="q" value="<%= q %>"></div>
+  <div><label>Status</label>
+    <select name="status">
+      <option value="">All</option>
+      <option value="in_stock" <%= status==='in_stock'?'selected':'' %>>In stock</option>
+      <option value="sold" <%= status==='sold'?'selected':'' %>>Sold</option>
+    </select></div>
+  <div><button>Search</button></div>
+</form>
+<table>
+<tr><th>Product</th><th>Model</th><th>Type</th><th>Codes</th><th>Status</th><th>Stocked</th><th>Sold on</th><th>Stocked via</th><th>Sold via</th><th>Balance</th></tr>
+<% rows.forEach(r => { %>
+<tr><td><%= r.name %></td><td><%= r.model %></td><td><%= r.category %></td><td><%= r.codes %></td>
+<td><span class="badge <%= (r.status === 'sold' || r.status === 'defective') ? 'b-off' : 'b-ok' %>"><%= r.status === 'sold' ? 'SOLD' : r.status === 'defective' ? 'DEFECTIVE' : 'In stock' %></span><% if (r.ret_tag) { %><div style="margin-top:4px"><span class="badge" style="background:#6b4eff;color:#fff"><%= r.ret_tag %></span></div><div style="font-size:12px;opacity:.85;margin-top:2px">Reason: <%= r.ret_reason %></div><% } %></td><td><%= r.stocked %></td><td><%= r.sold_at || '' %></td><td><%= r.stocked_scanner || '' %></td><td><%= r.sold_scanner || '' %></td><td><% if (r.status === 'sold' && r.due_cid) { var _n = String(r.sold_customer || '').split('|')[0].trim(); if (r.cust_bal > 0.004) { %><span class="badge b-off">DUE</span> <%= _n %> <b>-Tk <%= Number(r.cust_bal).toFixed(2) %></b><% } else { %><span class="badge b-ok">PAID</span> <%= _n %> Tk 0.00<% } } %></td></tr>
+<% }) %>
+<% if (!rows.length) { %><tr><td colspan="10">Nothing found.</td></tr><% } %>
+</table>
+<script>/* OPT-TYPEFILTER */
+(function () {
+  var t = document.querySelector('table'); if (!t) return;
+  var ths = t.querySelectorAll('tr')[0].querySelectorAll('th'), ix = -1;
+  for (var i = 0; i < ths.length; i++) if (ths[i].textContent.trim() === 'Type') ix = i;
+  if (ix < 0) return;
+  var rows = Array.prototype.slice.call(t.querySelectorAll('tr')).slice(1), set = {};
+  rows.forEach(function (r) { var c = r.children[ix]; if (c && r.children.length > ix + 1) { var v = c.textContent.trim(); if (v) set[v] = 1; } });
+  var names = Object.keys(set).sort();
+  var wrap = document.createElement('div'); wrap.className = 'card';
+  var lb = document.createElement('label'); lb.textContent = 'Filter by product type'; wrap.appendChild(lb);
+  var sel = document.createElement('select'); sel.style.maxWidth = '320px';
+  var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'All types'; sel.appendChild(o0);
+  names.forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+  wrap.appendChild(sel);
+  var info = document.createElement('span'); info.className = 'hint'; info.style.marginLeft = '12px'; wrap.appendChild(info);
+  t.parentNode.insertBefore(wrap, t);
+  sel.onchange = function () {
+    var v = sel.value, n = 0;
+    rows.forEach(function (r) {
+      var c = r.children[ix];
+      if (!c || r.children.length <= ix + 1) return;
+      var show = !v || c.textContent.trim() === v;
+      r.style.display = show ? '' : 'none'; if (show) n++;
+    });
+    info.textContent = v ? (n + ' row(s) of type ' + v + ' (page shows the latest records)') : '';
+  };
+})();
+</script>
+<script>/* OPT-CATPOPUP */
+(function () {
+  var btn = document.getElementById('catmgr'); if (!btn) return;
+  var ov = null, changed = false, isAdmin = false, cats = [], prods = [];
+  function mk(tag, txt, st) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (st) e.style.cssText = st; return e; }
+  function jget(u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+  function jpost(u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); }
+  function close() { if (ov) { ov.parentNode.removeChild(ov); ov = null; document.body.style.overflow = ''; if (changed) location.reload(); } }
+  var tbody, msg, pSel, cSel, pName, newName;
+  function say(t, good) { msg.className = 'box ' + (good ? 'ok' : 'bad'); msg.textContent = t; }
+  function drawProdSel() {
+    var keep = pSel.value; pSel.innerHTML = '';
+    var o0 = mk('option', '-- choose product --'); o0.value = ''; pSel.appendChild(o0);
+    prods.forEach(function (p) { var o = mk('option', (p.name + ' ' + p.model).trim() + '   [' + (p.category || 'no type') + ']'); o.value = String(p.id); pSel.appendChild(o); });
+    pSel.value = keep;
+  }
+  function draw() {
+    tbody.innerHTML = '';
+    cats.forEach(function (c) {
+      var tr = document.createElement('tr');
+      tr.appendChild(mk('td', c.name, 'padding:8px 10px;font-weight:600'));
+      tr.appendChild(mk('td', String(c.products), 'padding:8px 10px'));
+      var td = mk('td', '', 'padding:8px 10px;white-space:nowrap');
+      if (isAdmin && c.name !== 'Other') {
+        var rb = mk('button', 'Rename'); rb.type = 'button'; rb.className = 'sm gray'; rb.style.marginRight = '6px';
+        rb.onclick = function () {
+          var n = prompt('New name for "' + c.name + '":', c.name); if (n === null) return;
+          jpost('/api/categories/rename', { name: c.name, new_name: n }).then(function (j) { say(j.msg, j.ok); if (j.ok) { changed = true; load(); } });
+        };
+        var db2 = mk('button', 'Delete'); db2.type = 'button'; db2.className = 'sm red';
+        db2.onclick = function () {
+          if (!confirm('Delete category "' + c.name + '"?')) return;
+          jpost('/api/categories/delete', { name: c.name }).then(function (j) { say(j.msg, j.ok); if (j.ok) { changed = true; load(); } });
+        };
+        td.appendChild(rb); td.appendChild(db2);
+      }
+      tr.appendChild(td); tbody.appendChild(tr);
+    });
+    cSel.innerHTML = '';
+    var c0 = mk('option', '-- move to category --'); c0.value = ''; cSel.appendChild(c0);
+    cats.forEach(function (c) { var o = mk('option', c.name); o.value = c.name; cSel.appendChild(o); });
+    drawProdSel();
+  }
+  function load() {
+    return jget('/api/categories/manage').then(function (j) {
+      if (!j.ok) { say(j.msg || 'Could not load.', false); return; }
+      cats = j.rows; prods = j.products; isAdmin = !!j.admin; draw();
+    }).catch(function (e) { say('Could not load: ' + e.message, false); });
+  }
+  function open() {
+    if (ov) return;
+    ov = mk('div', '', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,16,.78)');
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    var box = mk('div', '', 'width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:20px;padding:24px;background:linear-gradient(160deg,#0d1a36,#081226);border:1px solid rgba(124,196,255,.25);box-shadow:0 30px 80px -20px rgba(22,163,74,.5);color:#e6edf7');
+    var hd = mk('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:12px');
+    hd.appendChild(mk('div', 'Product categories', 'font-size:22px;font-weight:800;color:#fff'));
+    var x = mk('button', 'Close', 'margin:0;padding:8px 14px;background:rgba(255,255,255,.1);color:#d6e2f5;box-shadow:none'); x.type = 'button'; x.onclick = close; hd.appendChild(x);
+    box.appendChild(hd);
+    box.appendChild(mk('p', 'Create new types here (ONU, Router, Switch ...). Stock In only lets you choose from this list.', 'color:#9bb0d1;font-size:13.5px;margin:6px 0 12px'));
+    msg = mk('div'); box.appendChild(msg);
+
+    box.appendChild(mk('div', 'Create a new category', 'margin:14px 0 6px;font-weight:700;color:#fff'));
+    var r1 = mk('div', '', 'display:flex;gap:10px;flex-wrap:wrap');
+    newName = mk('input'); newName.placeholder = 'e.g. CCTV Camera'; newName.maxLength = 60; newName.autocomplete = 'off'; newName.style.cssText = 'flex:1 1 220px';
+    newName.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add.click(); } };
+    var add = mk('button', 'Create category'); add.type = 'button';
+    add.onclick = function () {
+      var n = newName.value.trim(); if (!n) { say('Type the category name.', false); return; }
+      jpost('/api/categories/add', { name: n }).then(function (j) { if (j.ok) { newName.value = ''; changed = true; say('Category "' + j.name + '" is ready.', true); return load(); } say(j.msg || 'Could not add.', false); });
+    };
+    r1.appendChild(newName); r1.appendChild(add); box.appendChild(r1);
+
+    box.appendChild(mk('div', 'All categories', 'margin:18px 0 6px;font-weight:700;color:#fff'));
+    var t = mk('table', '', 'width:100%;border-collapse:collapse;background:transparent;border:0;box-shadow:none;margin:0');
+    var hr = mk('tr'); ['Category', 'Products', ''].forEach(function (h) { hr.appendChild(mk('th', h, 'text-align:left;padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#8fa3c4;background:transparent;border-bottom:1px solid rgba(255,255,255,.1)')); });
+    var th = mk('thead'); th.appendChild(hr); t.appendChild(th);
+    tbody = mk('tbody'); t.appendChild(tbody); box.appendChild(t);
+
+    box.appendChild(mk('div', 'Move a product to another category', 'margin:18px 0 6px;font-weight:700;color:#fff'));
+    var r2 = mk('div', '', 'display:flex;gap:10px;flex-wrap:wrap');
+    pSel = mk('select'); pSel.style.cssText = 'flex:1 1 260px'; cSel = mk('select'); cSel.style.cssText = 'flex:1 1 200px';
+    var mv = mk('button', 'Move'); mv.type = 'button';
+    mv.onclick = function () {
+      var id = parseInt(pSel.value, 10); if (!id) { say('Choose a product.', false); return; } if (!cSel.value) { say('Choose the category to move it to.', false); return; }
+      jpost('/api/products/' + id + '/category', { category: cSel.value }).then(function (j) { say(j.msg, j.ok); if (j.ok) { changed = true; return load(); } });
+    };
+    r2.appendChild(pSel); r2.appendChild(cSel); r2.appendChild(mv); box.appendChild(r2);
+
+    ov.appendChild(box); document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+    load();
+  }
+  btn.onclick = open;
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script><%- include('partials/footer') %>

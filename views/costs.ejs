@@ -1,0 +1,100 @@
+<%- include('partials/header', {title:'Operational Cost'}) %>
+<h2>Operational Cost</h2>
+<p class="hint">Office items, staff salary, rent, bills, maintenance and other running costs. Only admins can see this page.</p>
+<div id="cmsg"></div>
+<div id="csum" style="display:flex;flex-wrap:wrap;gap:12px;margin:10px 0"></div>
+<div class="card"><b id="ftitle">Add cost</b>
+  <div class="row">
+    <div><label>Date</label><input id="cdate" type="date"></div>
+    <div><label>Category</label><select id="ccat"><% cats.forEach(function(c){ %><option><%= c %></option><% }) %></select></div>
+    <div><label>Amount (Tk)</label><input id="camt" type="number" step="0.01" min="0"></div>
+  </div>
+  <label>Note (optional)</label><input id="cnote" maxlength="300" autocomplete="off" placeholder="e.g. May salary of Rahim, printer paper">
+  <div class="camrow" style="margin-top:10px"><button type="button" id="csave">Save cost</button><button type="button" id="ccancel" style="display:none">Cancel edit</button></div>
+</div>
+<div class="card"><b>Cost list</b>
+  <div class="row">
+    <div><label>From</label><input id="ffrom" type="date"></div>
+    <div><label>To</label><input id="fto" type="date"></div>
+    <div><label>Category</label><select id="fcat"><option value="">All categories</option><% cats.forEach(function(c){ %><option><%= c %></option><% }) %></select></div>
+  </div>
+  <div class="camrow" style="margin:10px 0"><button type="button" id="fgo">Show</button><button type="button" id="fclr">Clear filter</button></div>
+  <p id="ftot" style="font-weight:700"></p>
+  <table id="ctab"><thead><tr><th>Date</th><th>Category</th><th>Amount</th><th>Note</th><th>By</th><th></th></tr></thead><tbody></tbody></table>
+  <p class="hint" id="cempty" style="display:none">No cost entries in this view.</p>
+</div>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function mk(tag, txt, st) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (st) e.style.cssText = st; return e; }
+  function jget(u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+  function jpost(u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); }
+  function say(m, ok) { var x = $('cmsg'); x.className = 'box ' + (ok ? 'ok' : 'bad'); x.textContent = m; }
+  function p2(n) { return n < 10 ? '0' + n : '' + n; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  var editId = 0;
+  function card(label, val, color) {
+    var c = mk('div', null, 'border:1px solid rgba(127,127,127,.3);border-radius:10px;padding:12px 16px;min-width:170px');
+    c.appendChild(mk('div', label, 'font-size:12px;opacity:.7'));
+    c.appendChild(mk('div', val, 'font-size:22px;font-weight:700;color:' + color));
+    return c;
+  }
+  function loadSum() {
+    return jget('/api/costs/summary').then(function (j) {
+      if (!j.ok) { say(j.msg || 'Could not load totals.', false); return; }
+      var s = $('csum'); s.innerHTML = '';
+      s.appendChild(card('Today', tk(j.today), '#ffb84d'));
+      s.appendChild(card('This month', tk(j.month), '#ff6b7a'));
+      s.appendChild(card('This year', tk(j.year), '#ff6b7a'));
+      s.appendChild(card('All time', tk(j.all), 'inherit'));
+    });
+  }
+  function resetForm() {
+    editId = 0; $('ftitle').textContent = 'Add cost'; $('csave').textContent = 'Save cost'; $('ccancel').style.display = 'none';
+    $('cdate').value = today(); $('camt').value = ''; $('cnote').value = ''; $('ccat').selectedIndex = 0;
+  }
+  function load() {
+    var q = '?from=' + encodeURIComponent($('ffrom').value) + '&to=' + encodeURIComponent($('fto').value) + '&cat=' + encodeURIComponent($('fcat').value);
+    return jget('/api/costs/list' + q).then(function (j) {
+      if (!j.ok) { say(j.msg || 'Could not load.', false); return; }
+      var tb = document.querySelector('#ctab tbody'); tb.innerHTML = '';
+      j.rows.forEach(function (r) {
+        var tr = document.createElement('tr');
+        tr.appendChild(mk('td', r.at)); tr.appendChild(mk('td', r.category));
+        tr.appendChild(mk('td', tk(r.amount), 'font-weight:700;color:#ff6b7a'));
+        tr.appendChild(mk('td', r.note || '')); tr.appendChild(mk('td', r.user || ''));
+        var td = document.createElement('td');
+        var eb = mk('button', 'Edit'); eb.type = 'button'; eb.className = 'sm';
+        eb.onclick = function () {
+          editId = r.id; $('ftitle').textContent = 'Edit cost #' + r.id; $('csave').textContent = 'Update cost'; $('ccancel').style.display = '';
+          $('cdate').value = r.at; $('ccat').value = r.category; $('camt').value = r.amount; $('cnote').value = r.note || '';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        var db2 = mk('button', 'Delete'); db2.type = 'button'; db2.className = 'sm'; db2.style.marginLeft = '6px';
+        db2.onclick = function () {
+          if (!confirm('Delete this cost entry (' + tk(r.amount) + ')?')) return;
+          jpost('/api/costs/' + r.id + '/delete').then(function (x) { say(x.msg, x.ok); load(); loadSum(); });
+        };
+        td.appendChild(eb); td.appendChild(db2); tr.appendChild(td); tb.appendChild(tr);
+      });
+      $('cempty').style.display = j.rows.length ? 'none' : 'block';
+      $('ftot').textContent = 'Total in this view: ' + tk(j.total) + ' (' + j.count + ' entries)';
+    });
+  }
+  $('csave').onclick = function () {
+    var amt = Number($('camt').value);
+    if (!(amt > 0)) { say('Enter a valid amount.', false); return; }
+    var b = this; b.disabled = true;
+    jpost(editId ? '/api/costs/' + editId + '/edit' : '/api/costs/add', { at: $('cdate').value, category: $('ccat').value, amount: amt, note: $('cnote').value })
+      .then(function (j) { say(j.msg, j.ok); if (j.ok) { resetForm(); load(); loadSum(); } })
+      .catch(function (e) { say('Error: ' + e.message, false); })
+      .then(function () { b.disabled = false; });
+  };
+  $('ccancel').onclick = resetForm;
+  $('fgo').onclick = load;
+  $('fclr').onclick = function () { $('ffrom').value = ''; $('fto').value = ''; $('fcat').value = ''; load(); };
+  resetForm(); load(); loadSum();
+})();
+</script>
+<%- include('partials/footer') %>

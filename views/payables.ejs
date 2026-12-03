@@ -1,0 +1,235 @@
+<%- include('partials/header', {title:'Vendor Payables'}) %>
+<h2>Vendor Payables</h2>
+<p class="hint">Money you owe to suppliers for stock bought on credit. Add the vendor, add the bill you owe, and record every payment you make. Each payment has a printable receipt.</p>
+<div id="vmsg"></div>
+<div class="cards" id="vsum"></div>
+
+<div class="camrow" style="margin:6px 0 14px">
+  <button type="button" id="tbV">+ Add vendor</button>
+  <button type="button" id="tbB">+ Add bill (we owe)</button>
+  <button type="button" id="tbP">Pay vendor</button>
+</div>
+
+<div class="card" id="pnV" style="display:none"><b>Add vendor</b>
+  <p class="hint">The company / supplier you buy stock from.</p>
+  <div class="row">
+    <div><label>Vendor / company name</label><input id="vname" autocomplete="off"></div>
+    <div><label>Phone (optional)</label><input id="vphone" autocomplete="off"></div>
+  </div>
+  <div class="camrow" style="margin-top:10px"><button type="button" id="vsave">Save vendor</button></div>
+</div>
+
+<div class="card" id="pnB" style="display:none"><b>Add bill (money you owe a vendor)</b>
+  <p class="hint">Use this for a bill from a vendor, or for an old balance you already owe. The amount is added to what you owe.</p>
+  <div class="row">
+    <div><label>Vendor</label><select id="bvend"></select></div>
+    <div><label>Bill amount</label><input id="bamt" type="number" step="0.01" min="0"></div>
+  </div>
+  <div class="row">
+    <div><label>Bill / invoice no (optional)</label><input id="bno" autocomplete="off"></div>
+    <div><label>Bill date</label><input id="bdate" type="date"></div>
+  </div>
+  <label>Note (optional)</label><input id="bnote" autocomplete="off">
+  <div class="camrow" style="margin-top:10px"><button type="button" id="bsave">Save bill</button></div>
+</div>
+
+<div class="card" id="pnP" style="display:none"><b>Pay vendor</b>
+  <div class="row">
+    <div><label>Vendor</label><select id="pvend"></select><div class="hint" id="pdueinfo" style="margin-top:6px"></div></div>
+    <div><label>Amount paid</label><input id="pamt" type="number" step="0.01" min="0"></div>
+  </div>
+  <div class="row">
+    <div><label>Method</label><select id="pmethod"><option>Cash</option><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Other</option></select></div>
+    <div><label>Payment date</label><input id="pdate" type="date"></div>
+  </div>
+  <label>Note (optional)</label><input id="pnote" autocomplete="off" placeholder="e.g. paid for bill 1234">
+  <div class="camrow" style="margin-top:10px"><button type="button" id="pfull">Fill full amount</button><button type="button" id="psave">Save payment</button></div>
+  <div id="pres" style="margin-top:12px"></div>
+</div>
+
+<div class="card"><b>Vendors</b>
+  <div class="row">
+    <div><label>Search vendor name or phone</label><input id="vq" autocomplete="off" placeholder="Type to search..."></div>
+    <div><label class="chk" style="margin-top:26px"><input type="checkbox" id="vall" checked> Also show vendors with no due</label></div>
+  </div>
+  <table id="vtab"><thead><tr><th>Vendor</th><th>Phone</th><th>Total purchased</th><th>Paid</th><th>You owe now</th><th>Last activity</th><th></th></tr></thead><tbody></tbody></table>
+  <p class="hint" id="vempty" style="display:none">You do not owe any vendor right now. Use "Add vendor" and "Add bill" to start.</p>
+</div>
+
+<div class="card" id="vpanel" style="display:none">
+  <b id="vp_name" style="font-size:18px"></b> <span id="vp_phone" class="hint"></span>
+  <div style="display:flex;flex-wrap:wrap;gap:22px;margin:10px 0">
+    <div><label>Total purchased</label><b id="vp_bought"></b></div>
+    <div><label>Total paid</label><b id="vp_paid" style="color:#34e0a1"></b></div>
+    <div><label>Paid this month</label><b id="vp_month" style="color:#34e0a1"></b></div>
+    <div><label>You owe now</label><b id="vp_due" style="color:#ff6b7a;font-size:20px"></b></div>
+  </div>
+  <div class="camrow"><button type="button" id="vp_pay">Pay this vendor</button><button type="button" id="vp_bill">Add bill</button><button type="button" id="vp_close" class="gray">Close</button><button type="button" id="vp_stmt" onclick="if(window.__vid)window.open('/invoice/statement/vendor/'+window.__vid,'_blank')">Statement</button></div>
+  <p><b>History</b></p>
+  <div style="overflow-x:auto"><table id="htab"><thead><tr><th>Date</th><th>Type</th><th>Ref</th><th>Total</th><th>Paid at purchase</th><th>Effect on due</th><th>Method</th><th>Note</th><th>By</th><th></th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<script>
+(function () {
+  var rows = [], curId = 0, panels = ['pnV', 'pnB', 'pnP'];
+  function $(id) { return document.getElementById(id); }
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function mk(tag, txt, st) { var e = document.createElement(tag); if (txt !== undefined && txt !== null) e.textContent = txt; if (st) e.style.cssText = st; return e; }
+  function jget(u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+  function jpost(u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); }
+  function today() { var d = new Date(), p = function (n) { return n < 10 ? '0' + n : '' + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function say(m, ok) { var x = $('vmsg'); x.className = 'box ' + (ok ? 'ok' : 'bad'); x.textContent = m; try { x.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
+  function rowOf(id) { id = parseInt(id, 10); for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i]; return null; }
+  function card(label, val) { var c = mk('div'); c.className = 'card'; c.appendChild(mk('small', label)); c.appendChild(mk('b', val)); return c; }
+
+  function showP(id, force) {
+    var open = force ? true : ($(id).style.display === 'none');
+    panels.forEach(function (p) { $(p).style.display = (p === id && open) ? 'block' : 'none'; });
+    if (open) { try { $(id).scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
+  }
+  function updPdue() { var r = rowOf($('pvend').value); $('pdueinfo').textContent = r ? ('You owe this vendor: ' + tk(r.due)) : ''; }
+  function fillSels() {
+    ['bvend', 'pvend'].forEach(function (sid) {
+      var s = $(sid), old = s.value; s.innerHTML = '';
+      var o0 = mk('option', 'Select vendor...'); o0.value = ''; s.appendChild(o0);
+      rows.forEach(function (r) { var o = mk('option', r.name + (r.due > 0.004 ? '   (owe ' + tk(r.due) + ')' : '')); o.value = String(r.id); s.appendChild(o); });
+      s.value = old;
+    });
+    updPdue();
+  }
+  function draw() {
+    var q = $('vq').value.trim().toLowerCase(), all = $('vall').checked;
+    var tb = document.querySelector('#vtab tbody'); tb.innerHTML = '';
+    var n = 0;
+    rows.forEach(function (r) {
+      if (!all && r.due <= 0.004) return;
+      if (q && (r.name + ' ' + r.phone).toLowerCase().indexOf(q) < 0) return;
+      n++;
+      var tr = document.createElement('tr');
+      [r.name, r.phone, tk(r.bought), tk(r.paid)].forEach(function (t) { tr.appendChild(mk('td', t)); });
+      var d = mk('td', tk(r.due)); d.style.fontWeight = '700'; d.style.color = r.due > 0.004 ? '#ff6b7a' : '#34e0a1'; tr.appendChild(d);
+      tr.appendChild(mk('td', r.last_at ? r.last_at.slice(0, 16) : ''));
+      var td = document.createElement('td');
+      var b = mk('button', 'Open'); b.type = 'button'; b.className = 'sm'; b.onclick = function () { openV(r.id); }; td.appendChild(b);
+      td.appendChild(document.createTextNode(' '));
+      var b2 = mk('button', 'Pay'); b2.type = 'button'; b2.className = 'sm'; b2.onclick = function () { openPay(r.id); }; td.appendChild(b2);
+      tr.appendChild(td); tb.appendChild(tr);
+    });
+    $('vempty').style.display = n ? 'none' : 'block';
+  }
+  function load() {
+    return jget('/api/payables/list').then(function (j) {
+      if (!j.ok) { say(j.msg || 'Could not load.', false); return; }
+      rows = j.rows;
+      var s = $('vsum'); s.innerHTML = '';
+      s.appendChild(card('Total you owe vendors', tk(j.summary.total_due)));
+      s.appendChild(card('Vendors to pay', String(j.summary.vendors)));
+      s.appendChild(card('Paid today', tk(j.summary.today)));
+      s.appendChild(card('Paid this month', tk(j.summary.month)));
+      fillSels(); draw();
+    }).catch(function (e) { say('Could not load: ' + e.message, false); });
+  }
+  function openPay(id) { showP('pnP', true); $('pvend').value = String(id); updPdue(); $('pres').innerHTML = ''; $('pamt').focus(); }
+  function openBill(id) { showP('pnB', true); $('bvend').value = String(id); $('bamt').focus(); }
+
+  function openV(id) {
+    return jget('/api/payables/vendor/' + id).then(function (j) {
+      if (!j.ok) { say(j.msg, false); return; }
+      curId = id; window.__vid = id;
+      $('vpanel').style.display = 'block';
+      $('vp_name').textContent = j.vendor.name; $('vp_phone').textContent = j.vendor.phone || '';
+      $('vp_bought').textContent = tk(j.bought); $('vp_paid').textContent = tk(j.paid); $('vp_month').textContent = tk(j.month_paid); $('vp_due').textContent = tk(j.due);
+      var tb = document.querySelector('#htab tbody'); tb.innerHTML = '';
+      j.history.forEach(function (h) {
+        var isPay = h.kind === 'vendor_payment', ref = String(h.ref || ''), isOpen = ref.indexOf('OPEN-') === 0, isBill = ref.indexOf('BILL-') === 0;
+        var tr = document.createElement('tr');
+        tr.appendChild(mk('td', (h.at || '').slice(0, 16)));
+        tr.appendChild(mk('td', isPay ? 'Payment made' : (isOpen ? 'Opening payable' : (isBill ? 'Bill added' : 'Purchase (stock in)')), 'color:' + (isPay ? '#34e0a1' : '#ff6b7a')));
+        tr.appendChild(mk('td', ref));
+        tr.appendChild(mk('td', isPay ? '' : tk(h.total)));
+        tr.appendChild(mk('td', isPay ? '' : tk(h.paid)));
+        tr.appendChild(mk('td', isPay ? '- ' + tk(h.paid) : (h.due > 0 ? '+ ' + tk(h.due) : '-')));
+        tr.appendChild(mk('td', isPay ? (h.method || '') : ''));
+        tr.appendChild(mk('td', h.note || ''));
+        tr.appendChild(mk('td', h.user || ''));
+        var td = document.createElement('td');
+        if (isPay) {
+          var rb = mk('button', 'Receipt'); rb.type = 'button'; rb.className = 'sm';
+          rb.onclick = function () { window.open('/payables/receipt/' + h.id, '_blank'); }; td.appendChild(rb); td.appendChild(document.createTextNode(' '));
+        }
+        if (!isPay) { var ib = mk('button', 'Invoice'); ib.type = 'button'; ib.className = 'sm'; ib.onclick = function () { window.open('/invoice/bill/' + h.id, '_blank'); }; td.appendChild(ib); td.appendChild(document.createTextNode(' ')); }
+        if (isPay || isOpen || isBill) {
+          var b = mk('button', 'Delete'); b.type = 'button'; b.className = 'small';
+          b.onclick = function () {
+            if (!confirm('Delete this entry? The amount you owe will change.')) return;
+            jpost('/api/payables/entry/' + h.id + '/delete').then(function (r) { if (!r.ok) say(r.msg, false); return load().then(function () { return openV(id); }); });
+          };
+          td.appendChild(b);
+        }
+        tr.appendChild(td); tb.appendChild(tr);
+      });
+      try { $('vpanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+    });
+  }
+
+  function showResult(j) {
+    var box = $('pres'); box.innerHTML = ''; box.className = 'box ok';
+    box.appendChild(mk('div', 'Payment saved', 'font-weight:700;font-size:16px;margin-bottom:6px'));
+    [['Paid now', tk(j.paid)], ['Paid to this vendor this month', tk(j.vendor_month)], ['Paid to all vendors this month', tk(j.all_month)], ['Still owe this vendor', tk(j.balance)]].forEach(function (x) {
+      var r = mk('div', '', 'display:flex;justify-content:space-between;gap:20px;padding:3px 0'); r.appendChild(mk('span', x[0])); r.appendChild(mk('b', x[1])); box.appendChild(r);
+    });
+    var b = mk('button', 'Print receipt'); b.type = 'button'; b.style.marginTop = '10px';
+    b.onclick = function () { window.open('/payables/receipt/' + j.id, '_blank'); }; box.appendChild(b);
+  }
+
+  $('tbV').onclick = function () { showP('pnV'); $('vname').focus(); };
+  $('tbB').onclick = function () { showP('pnB'); };
+  $('tbP').onclick = function () { showP('pnP'); $('pres').innerHTML = ''; $('pres').className = ''; };
+  $('vq').oninput = draw; $('vall').onchange = draw;
+  $('pvend').onchange = updPdue;
+  $('vp_close').onclick = function () { $('vpanel').style.display = 'none'; curId = 0; };
+  $('vp_pay').onclick = function () { if (curId) openPay(curId); };
+  $('vp_bill').onclick = function () { if (curId) openBill(curId); };
+  $('pfull').onclick = function () { var r = rowOf($('pvend').value); if (r) $('pamt').value = r.due.toFixed(2); };
+
+  $('vsave').onclick = function () {
+    var name = $('vname').value.trim();
+    if (!name) { say('Type the vendor / company name.', false); return; }
+    var b = this; b.disabled = true;
+    jpost('/api/payables/vendor/add', { name: name, phone: $('vphone').value }).then(function (j) {
+      say(j.msg, j.ok);
+      if (j.ok) { $('vname').value = ''; $('vphone').value = ''; return load().then(function () { openBill(j.id); }); }
+    }).catch(function (e) { say('Error: ' + e.message, false); }).then(function () { b.disabled = false; });
+  };
+  $('bsave').onclick = function () {
+    var id = parseInt($('bvend').value, 10), amt = Number($('bamt').value);
+    if (!id) { say('Select the vendor first. Use "Add vendor" if it is new.', false); return; }
+    if (!(amt > 0)) { say('Enter the bill amount.', false); return; }
+    if (!confirm('Add bill of ' + tk(amt) + ' for this vendor?')) return;
+    var b = this; b.disabled = true;
+    jpost('/api/payables/bill', { vendor_id: id, amount: amt, bill_no: $('bno').value, date: $('bdate').value, note: $('bnote').value }).then(function (j) {
+      say(j.msg, j.ok);
+      if (j.ok) { $('bamt').value = ''; $('bno').value = ''; $('bnote').value = ''; return load().then(function () { if (curId === id) return openV(id); }); }
+    }).catch(function (e) { say('Error: ' + e.message, false); }).then(function () { b.disabled = false; });
+  };
+  $('psave').onclick = function () {
+    var id = parseInt($('pvend').value, 10), amt = Number($('pamt').value), r = rowOf(id);
+    if (!id) { say('Select the vendor first.', false); return; }
+    if (!(amt > 0)) { say('Enter the amount you paid.', false); return; }
+    if (r && amt > r.due + 0.001) { say('That is more than you owe this vendor (' + tk(r.due) + ').', false); return; }
+    if (!confirm('Save payment of ' + tk(amt) + ' to ' + (r ? r.name : 'vendor') + '?')) return;
+    var b = this; b.disabled = true;
+    jpost('/api/payables/pay', { vendor_id: id, amount: amt, method: $('pmethod').value, date: $('pdate').value, note: $('pnote').value }).then(function (j) {
+      say(j.msg, j.ok);
+      if (j.ok) { showResult(j); $('pamt').value = ''; $('pnote').value = ''; return load().then(function () { if (curId === id) return openV(id); }); }
+    }).catch(function (e) { say('Error: ' + e.message, false); }).then(function () { b.disabled = false; });
+  };
+
+  $('bdate').value = today(); $('pdate').value = today();
+  load().then(function () {
+    var m = location.search.match(/[?&]v=(\d+)/);
+    if (m) openV(parseInt(m[1], 10));
+  });
+})();
+</script>
+<%- include('partials/footer') %>

@@ -1,0 +1,26 @@
+<%- include('partials/header', {title:'Roles'}) %>
+<h2>Roles and access</h2>
+<% if (msg) { %><div class="box info"><%= msg %></div><% } %>
+<div class="box info" style="font-size:14px">Super Admin and Admin always have full access and cannot be edited. Create any other role below (Sales, Marketing, Accounts, Senior Accounts, Junior Accounts...) and tick what it can do.</div>
+<div class="sgrid">
+<% roles.forEach(r => { %>
+  <div class="sc">
+    <div class="sc-h"><div><b><%= r.name %></b><div class="hint"><%= r.n %> user(s)</div></div></div>
+    <form method="post" action="/roles/<%= r.id %>/save">
+      <% perms.forEach(p => { %><label class="chk"><input type="checkbox" name="perm" value="<%= p[0] %>" <%= r.list.includes(p[0]) ? 'checked' : '' %>> <%= p[1] %></label><% }) %>
+      <button class="sm" style="margin-top:10px">Save access</button>
+    </form>
+    <form method="post" action="/roles/<%= r.id %>/delete" onsubmit="return confirm('Delete role <%= r.name %>?')"><button class="sm red">Delete role</button></form>
+  </div>
+<% }) %>
+</div>
+<div class="card">
+  <h3>Create a new role</h3>
+  <form method="post" action="/roles/add">
+    <label>Role name</label><input name="name" required placeholder="e.g. Technician, Store Keeper">
+    <label>What can this role do?</label>
+    <% perms.forEach(p => { %><label class="chk"><input type="checkbox" name="perm" value="<%= p[0] %>"> <%= p[1] %></label><% }) %>
+    <button>Create role</button>
+  </form>
+</div>
+<%- include('partials/footer') %>

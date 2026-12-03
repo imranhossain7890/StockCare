@@ -1,0 +1,17 @@
+</main></div><script src="/help.js?v=8"></script><script src="/help-ui.js?v=6"></script><script src="/reports.js?v=4"></script><script src="/invcfg.js?v=1"></script><script src="/invdesign.js?v=1"></script><script>/* OPT-RETURNS menu link */
+(function () { try {
+  if (document.querySelector('a[href="/returns"]')) return;
+  var base = document.querySelector('a[href="/inventory"]') || document.querySelector('a[href="/sell"]') || document.querySelector('a[href="/check"]') || document.querySelector('a[href="/sales"]');
+  if (!base || !base.parentNode) return;
+  var c = base.cloneNode(true); c.setAttribute('href', '/returns'); c.removeAttribute('id');
+  c.className = (c.className || '').replace(/\b(active|on|cur|current|sel|selected)\b/g, '').replace(/\s+/g, ' ').trim();
+  if (location.pathname === '/returns') c.className = (c.className + ' active').trim();
+  var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null), n, done = false;
+  while ((n = w.nextNode())) { if (!done && n.nodeValue.trim()) { n.nodeValue = n.nodeValue.replace(/\S[\s\S]*\S|\S/, 'ReturnDesk'); done = true; } else if (done && n.nodeValue.trim()) n.nodeValue = ''; }
+  if (!done) c.appendChild(document.createTextNode(' ReturnDesk'));
+  var host = base.parentNode;
+  if (host.tagName === 'LI') { var li = host.cloneNode(false); li.removeAttribute('id'); li.appendChild(c); host.parentNode.insertBefore(li, host.nextSibling); }
+  else host.insertBefore(c, base.nextSibling);
+} catch (e) {} })();
+</script>
+</body></html>

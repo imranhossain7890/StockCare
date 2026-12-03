@@ -1,0 +1,659 @@
+<%- include('partials/header', {title:'Sell'}) %>
+<style>
+#saveRefresh{display:none !important}
+.s2 button{margin:0}
+.s2 .prog{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.s2 .pg{flex:1;min-width:130px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#8fa3c4;font-weight:600;font-size:13px;display:flex;gap:10px;align-items:center}
+.s2 .pg i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);font-size:13px;flex:none}
+.s2 .pg.cur{color:#fff;border-color:#2f8bff;background:rgba(22,163,74,.18)}
+.s2 .pg.cur i{background:linear-gradient(135deg,#16a34a,#4ade80)}
+.s2 .pg.done{color:#6ff0bb;cursor:pointer}
+.s2 .pg.done i{background:rgba(52,224,161,.2)}
+.s2 .st{display:none}
+.s2 .st.on{display:block;animation:s2d .25s ease}
+@keyframes s2d{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.s2 .sh h3{margin:0 0 10px;font-size:20px}
+.s2 .scanrow{display:flex;gap:10px;align-items:stretch}
+.s2 .bigscan{flex:1;min-width:0;font-size:19px;padding:16px 18px;border-radius:14px}
+.s2 .alts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.s2 .alts .lbl{color:#8fa3c4;font-size:13px}
+.s2 .alt{background:rgba(255,255,255,.06);box-shadow:none;color:#c3d3ec;padding:8px 14px;font-size:13px;border-radius:99px;font-weight:600}
+.s2 .alt.on{background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff}
+.s2 .pn{display:none;margin-top:12px;padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.s2 .pn.on{display:block;animation:s2d .25s ease}
+.s2 .more summary{cursor:pointer;color:#8fa3c4;font-size:13px;margin-top:14px}
+.s2 .listbox{margin-top:18px;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}
+.s2 .cartbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.s2 .cartbar b{font-size:18px;color:#fff}
+.s2 .lnkbtn{background:none;box-shadow:none;color:#ff9aa5;padding:2px 8px;font-size:13px;text-decoration:underline}
+.s2 .grp{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);margin-bottom:10px}
+.s2 .gh{display:flex;gap:14px;align-items:end;flex-wrap:wrap}
+.s2 .gn{flex:1;min-width:180px;font-weight:700;color:#fff;font-size:16px}
+.s2 .gp{width:140px}
+.s2 .gm{min-width:110px;text-align:right}
+.s2 .gm small{display:block;color:#8fa3c4}
+.s2 .gm b{color:#fff;font-size:17px}
+.s2 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.s2 .chip{padding:4px 5px 4px 11px;border-radius:99px;background:rgba(255,255,255,.08);font-family:Consolas,monospace;font-size:12px;display:inline-flex;align-items:center;gap:7px;color:#dbe6f7}
+.s2 .chip b{cursor:pointer;width:20px;height:20px;border-radius:50%;background:rgba(255,107,122,.2);color:#ff9aa5;display:grid;place-items:center;font-size:14px;line-height:1}
+.s2 .empty{padding:22px;text-align:center;color:#8fa3c4;border:1px dashed rgba(255,255,255,.18);border-radius:14px}
+.s2 .acts2{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:18px}
+.s2 .go{padding:14px 26px;font-size:16px;border-radius:14px}
+.s2 .go.ok{background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 8px 18px -8px rgba(16,185,129,.7)}
+.s2 .go:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.s2 .seg{display:flex;gap:8px;flex-wrap:wrap}
+.s2 .seg button{background:rgba(255,255,255,.07);box-shadow:none;color:#c3d3ec;padding:10px 18px}
+.s2 .seg button.on{background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff}
+.s2 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.s2 .tile{padding:16px 8px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#e6edf7;text-align:center;font-weight:700;box-shadow:none;display:block;width:100%}
+.s2 .tile span{display:block;font-size:26px;margin-bottom:4px}
+.s2 .tile small{display:block;font-weight:500;color:#8fa3c4;font-size:12px}
+.s2 .tile.on{border-color:#2f8bff;background:rgba(22,163,74,.22)}
+.s2 .sum{margin-top:16px;padding:16px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.s2 .sr{display:flex;justify-content:space-between;gap:10px;padding:6px 0;color:#dbe6f7}
+.s2 .sr.t{font-size:22px;font-weight:800;color:#fff;border-top:1px solid rgba(255,255,255,.18);margin-top:6px;padding-top:12px}
+.s2 .sr.dd{color:#ffd08a}
+.s2 .sr.ln{font-size:14px;color:#aebfdc}
+.s2 .done{display:none;text-align:center;padding:30px 16px}
+.s2 .done.on{display:block;animation:s2d .3s ease}
+.s2 .done h3{font-size:26px}
+.s2 .done a.lnk{display:inline-block;padding:14px 26px;border-radius:14px;background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff !important;text-decoration:none;font-weight:700;margin:6px}
+.s2 .pg{cursor:pointer}
+.s2 select{width:100%;padding:13px 14px;border-radius:12px;background:#0f1626;color:#fff;border:1px solid #2a3550;font-size:15px}
+.s2 select option{background:#0f1626;color:#fff}
+.s2 .camrow select{flex:1;width:auto;min-width:200px}
+</style>
+<div class="s2">
+<h2>Sell</h2>
+<div class="prog" id="prog">
+  <div class="pg cur" id="pg1"><i>1</i>Products</div>
+  <div class="pg" id="pg2"><i>2</i>Customer</div>
+  <div class="pg" id="pg3"><i>3</i>Discount &amp; Pay</div>
+</div>
+
+<div class="card st on" id="st1">
+  <div class="sh"><h3>Step 1: Add products</h3></div>
+  <label>Scan here</label>
+  <div class="scanrow"><input id="s2scan" class="bigscan" autocomplete="off" placeholder="Scan with machine, or type code + Enter"><button type="button" id="s2scanbtn">Add</button></div>
+  <div id="m2"></div>
+  <div class="alts">
+    <span class="lbl">Other ways:</span>
+    <button type="button" class="alt" id="tl-camera" data-p="camera">&#128247; Camera</button>
+    <button type="button" class="alt" id="tl-manual" data-p="manual">&#9997;&#65039; By hand</button>
+    <button type="button" class="alt" id="tl-file" data-p="file">&#128202; Excel / file</button>
+    <button type="button" class="alt" id="tl-bulk" data-p="bulk">&#128203; Paste many</button>
+  </div>
+
+  <div class="pn" id="pn-camera">
+    <p class="hint">Press Start camera and point at the QR / barcode. Each scan goes to the list.</p>
+    <div id="cam"></div>
+  </div>
+  <div class="pn" id="pn-manual">
+    <div class="row">
+      <div><label>Type / category</label><select id="mcat"></select></div>
+      <div><label>Product</label><select id="mprod"></select></div>
+      <div><label>Unit (serial / MAC)</label><select id="munit"></select></div>
+    </div>
+    <div class="acts2" style="margin-top:10px"><span></span><button type="button" id="madd" disabled>Add this unit</button></div>
+  </div>
+  <div class="pn" id="pn-file">
+    <p class="hint">Excel (.xlsx), CSV or TXT. Codes in the first column, one per row.</p>
+    <input type="file" id="s2file" accept=".xlsx,.csv,.txt">
+  </div>
+  <div class="pn" id="pn-bulk">
+    <p class="hint">One code per line (serial or MAC).</p>
+    <textarea id="bulkcodes" rows="5" placeholder="SN123456&#10;AA:BB:CC:DD:EE:FF&#10;SN987654"></textarea>
+    <div class="acts2" style="margin-top:10px"><span></span><button type="button" id="bulkgo">Add all codes</button></div>
+  </div>
+  <details class="more"><summary>Scanner machine settings</summary><div id="scpick"></div></details>
+
+  <div class="listbox">
+    <div class="cartbar"><b>Your list(<span id="cnt">0</span> pcs)</b><span class="hint">Sub-total: <b id="csub" style="color:#fff">Tk 0.00</b> <button type="button" class="lnkbtn" id="clr">Clear all</button></span></div>
+    <div id="trays" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"></div><div id="cart"></div>
+  </div>
+  <div class="acts2"><span></span><button type="button" class="go" id="n1">Next: customer &rarr;</button></div>
+</div>
+
+<div class="card st" id="st2">
+  <div class="sh"><h3>Step 2: Customer</h3></div>
+  <label>Select customer from SRM</label>
+  <div class="camrow">
+    <select id="c_sel"><option value="">-- Select an existing customer --</option></select>
+    <button type="button" class="go" id="c_plus">+ New</button>
+  </div>
+  <div id="c_chosen" class="hint"></div>
+  <input type="hidden" id="c_name"><input type="hidden" id="c_phone"><input type="hidden" id="c_email"><input type="hidden" id="c_addr">
+  <datalist id="c_list"></datalist>
+  <label>Note(optional, saved to SRM)</label>
+  <textarea id="c_note" rows="2" placeholder="e.g. installation on Friday"></textarea>
+  <div id="mc"></div>
+  <div class="acts2"><button type="button" class="gray" id="b2">&larr; Back</button><button type="button" class="go" id="n2">Next: discount &amp; pay &rarr;</button></div>
+</div>
+
+<div class="card st" id="st3">
+  <div class="sh"><h3>Step 3: Discount &amp; Payment</h3></div>
+  <label>Discount(optional)</label>
+  <div class="camrow">
+    <div class="seg" id="dseg"><button type="button" class="on" data-dt="amount">&#2547; Taka</button><button type="button" data-dt="percent">% Percent</button></div>
+    <input id="dval" type="number" min="0" step="0.01" placeholder="0" style="width:140px">
+    <div class="seg" id="dquick"><button type="button" data-q="5">5%</button><button type="button" data-q="10">10%</button><button type="button" data-q="0">No discount</button></div>
+  </div>
+  <label>Payment</label>
+  <label id="allp_l">Same price for ALL models (optional). Or set each model price in the list below.</label>
+  <input id="allp" type="number" min="0" step="0.01" placeholder="e.g. 5" style="width:100%;padding:12px;border-radius:10px;border:1px solid #2a3550;background:#0b1220;color:#fff;font-size:15px;box-sizing:border-box">
+  <div class="tiles">
+    <button type="button" class="tile on" id="pt-cash" data-pt="cash"><span>&#128181;</span>Cash<small>Customer pays now</small></button>
+    <button type="button" class="tile" id="pt-due" data-pt="due"><span>&#128210;</span>Credit (Due)<small>Customer pays later</small></button>
+  </div>
+  <div id="duebox" style="display:none">
+    <label>Paid now (optional)</label>
+    <input id="paidnow" type="number" min="0" step="0.01" placeholder="0">
+  </div>
+  <div class="sum">
+    <div class="sr"><span>Customer</span><b id="sc_name"></b></div>
+    <div id="sc_lines"></div>
+    <div class="sr"><span>Products</span><b id="sc_cnt"></b></div>
+    <div class="sr"><span>Sub-total</span><b id="sc_sub"></b></div>
+    <div class="sr"><span>Discount</span><b id="sc_disc"></b></div>
+    <div class="sr t"><span>Total</span><b id="sc_total"></b></div>
+    <div class="sr"><span>Paid</span><b id="sc_paid"></b></div>
+    <div class="sr dd"><span>Due</span><b id="sc_due"></b></div>
+  </div>
+  <div id="m3"></div>
+  <div class="acts2"><button type="button" class="gray" id="b3">&larr; Back</button><button type="button" class="go ok" id="go">Confirm &amp; create invoice</button></div>
+</div>
+
+<div class="card done" id="done"></div>
+</div>
+
+<script>window.OPTIMA_PAGE = 'sell';</script>
+<script src="/html5-qrcode.min.js"></script>
+<script src="/scan.js"></script>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var trays = [{ id: 1, name: 'Tray 1' }], activeTray = 1, traySeq = 1, viewOnly = false; var cart = [], prices = {}, step = 1, maxStep = 1, busy = false, dtype = 'amount', ptype = 'cash';
+  var PANELS = ['camera', 'manual', 'file', 'bulk'];
+  function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function money(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+  function jpost(u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }); }
+  function jget(u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+  function say(id, t, cls) { var e = $(id); if (!e) return; if (!t) { e.className = ''; e.textContent = ''; return; } e.className = 'box ' + cls; e.textContent = t; }
+  function custName() { return $('c_name').value.split('|')[0].trim(); }
+
+  function setStep(n) {
+    step = n; if (n > maxStep) maxStep = n;
+    for (var i = 1; i <= 3; i++) {
+      $('st' + i).className = 'card st' + (i === n ? ' on' : '');
+      $('pg' + i).className = 'pg' + (i === n ? ' cur' : (i <= maxStep ? ' done' : ''));
+    }
+    if (n !== 1 && window.OptimaScan && OptimaScan.stopCamera) OptimaScan.stopCamera(true);
+    if (n === 3) calc();
+    if (n === 2) syncSel();
+    if (n === 1) setTimeout(function () { $('s2scan').focus(); }, 80);
+    if (n === 2) setTimeout(function () { $('c_name').focus(); }, 80);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function go(n) {
+    if (n >= 2 && !cart.length) { setStep(1); say('m2', 'Add at least one product first.', 'bad'); return; }
+    if (n === 3 && !custName()) { setStep(2); say('mc', 'Please type the customer name first.', 'bad'); return; }
+    setStep(n);
+  }
+  qa('.pg').forEach(function (p, idx) { p.onclick = function () { setStep(idx + 1); }; });
+
+  /* ---- customer list ---- */
+  jget('/api/srm/names').then(function (l) {
+    if (!Array.isArray(l)) return;
+    var d = $('c_list');
+    l.forEach(function (c) { var o = document.createElement('option'); o.value = c.name + (c.phone ? ' | ' + c.phone : ''); d.appendChild(o); });
+  }).catch(function () {});
+  $('c_name').addEventListener('input', function () {
+    var p = this.value.split('|');
+    if (p.length > 1) { this.value = p[0].trim(); if (p[1].trim()) $('c_phone').value = p[1].trim(); }
+  });
+
+    /* ---- SRM customer picker ---- */
+  var SRM = [];
+  function chosenText() { var n = $("c_name").value, p = $("c_phone").value; return n ? ("Selling to: " + n + (p ? " | " + p : "")) : "No customer selected yet."; }
+  function applySel() {
+    var v = $("c_sel").value, c = (v === "") ? null : SRM[Number(v)];
+    $("c_name").value = c ? c.name : ""; $("c_phone").value = c ? (c.phone || "") : ""; $("c_email").value = ""; $("c_addr").value = "";
+    $("c_chosen").textContent = chosenText();
+  }
+  function syncSel() {
+    var n = $("c_name").value, p = $("c_phone").value, s = $("c_sel"); s.value = "";
+    for (var i = 0; i < SRM.length; i++) { if (SRM[i].name === n && (SRM[i].phone || "") === p) { s.value = String(i); break; } }
+    $("c_chosen").textContent = chosenText();
+  }
+  function loadSrm(pickName, pickPhone) {
+    return jget("/api/srm/names").then(function (l) {
+      SRM = Array.isArray(l) ? l : [];
+      var s = $("c_sel"); s.innerHTML = "<option value=\"\">-- Select an existing customer --</option>";
+      SRM.forEach(function (c, i) { var o = document.createElement("option"); o.value = String(i); o.textContent = c.name + (c.phone ? " | " + c.phone : ""); s.appendChild(o); });
+      if (pickName) {
+        for (var i = 0; i < SRM.length; i++) { if (SRM[i].name === pickName && (!pickPhone || (SRM[i].phone || "") === pickPhone)) { s.value = String(i); break; } }
+        applySel();
+      } else { syncSel(); }
+    }).catch(function () {});
+  }
+  var IS = "width:100%;padding:12px;margin:4px 0 10px;border-radius:10px;border:1px solid #2a3550;background:#0b1220;color:#fff;font-size:15px;box-sizing:border-box";
+  var mo = document.createElement("div");
+  mo.style.cssText = "display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.65);align-items:center;justify-content:center;padding:16px";
+  mo.innerHTML = "<div style=\"background:#0f1626;border:1px solid #2a3550;border-radius:16px;padding:20px;width:100%;max-width:440px;color:#fff\">"
+    + "<h3 style=\"margin:0 0 12px\">New customer</h3>"
+    + "<label>Name (required)</label><input id=\"m_name\" autocomplete=\"off\" style=\"" + IS + "\">"
+    + "<label>Mobile(optional)</label><input id=\"m_phone\" autocomplete=\"off\" inputmode=\"tel\" style=\"" + IS + "\">"
+    + "<label>Email (optional)</label><input id=\"m_email\" autocomplete=\"off\" style=\"" + IS + "\">"
+    + "<label>Address (optional, shows on invoice)</label><input id=\"m_addr\" autocomplete=\"off\" style=\"" + IS + "\">"
+    + "<div id=\"m_msg\" style=\"color:#ff8a8a;min-height:20px;margin-bottom:8px\"></div>"
+    + "<div style=\"display:flex;gap:10px;justify-content:flex-end\">"
+    + "<button type=\"button\" id=\"m_cancel\" style=\"padding:12px 18px;border-radius:12px;border:1px solid #2a3550;background:#1a2236;color:#fff;cursor:pointer\">Cancel</button>"
+    + "<button type=\"button\" id=\"m_save\" style=\"padding:12px 18px;border-radius:12px;border:0;background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff;font-weight:700;cursor:pointer\">Save to SRM</button>"
+    + "</div></div>";
+  document.body.appendChild(mo);
+  $("c_sel").onchange = applySel;
+  $("c_plus").onclick = function () {
+    ["m_name", "m_phone", "m_email", "m_addr"].forEach(function (k) { $(k).value = ""; });
+    $("m_msg").textContent = ""; mo.style.display = "flex"; setTimeout(function () { $("m_name").focus(); }, 60);
+  };
+  $("m_cancel").onclick = function () { mo.style.display = "none"; };
+  $("m_save").onclick = function () {
+    var nm = $("m_name").value.trim();
+    if (!nm) { $("m_msg").textContent = "Customer name is required."; return; }
+    var b = this; b.disabled = true;
+    jpost("/api/sell2/customer", { name: nm, phone: $("m_phone").value, email: $("m_email").value, address: $("m_addr").value }).then(function (j) {
+      b.disabled = false;
+      if (!j.ok) { $("m_msg").textContent = j.msg || "Not saved."; return; }
+      mo.style.display = "none";
+      return loadSrm(j.name, j.phone).then(function () { say("mc", j.existed ? "Already in SRM, selected." : "Added to SRM and selected.", "ok"); });
+    }).catch(function () { b.disabled = false; $("m_msg").textContent = "Network error, try again."; });
+  };
+  loadSrm();
+
+  /* ---- other ways panels ---- */
+  function openPanel(k) {
+    var cur = null;
+    PANELS.forEach(function (x) { if ($('pn-' + x).classList.contains('on')) cur = x; });
+    var open = (cur === k) ? null : k;
+    PANELS.forEach(function (x) { $('pn-' + x).classList.toggle('on', x === open); $('tl-' + x).classList.toggle('on', x === open); });
+    if (open === 'manual') loadManual();
+    if (open !== 'camera' && window.OptimaScan && OptimaScan.stopCamera) OptimaScan.stopCamera(true);
+    if (!open) setTimeout(function () { $('s2scan').focus(); }, 60);
+  }
+  qa('[data-p]').forEach(function (b) { b.onclick = function () { openPanel(b.getAttribute('data-p')); }; });
+
+  /* ---- list ---- */
+  function addCodes(list) {
+    list = list.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+    if (!list.length) return Promise.resolve([]);
+    return jpost('/api/sell2/lookup', { codes: list }).then(function (j) {
+      if (!j.ok) { say('m2', j.msg || 'Error', 'bad'); return list; }
+      var added = 0, bad = [], failed = [], first = ''; var sumM = {};
+      j.rows.forEach(function (r) {
+        if (!r.ok) { bad.push(r.code + ' (' + r.msg + ')'); failed.push(r.code); return; }
+        if (cart.some(function (c) { return c.id === r.id; })) { bad.push(r.code + ' (already in list)'); return; }
+        r.tray = activeTray; cart.push(r); if (prices[r.pid] === undefined) prices[r.pid] = r.sell_price; added++; if (!first) first = r.name; sumM[r.name] = (sumM[r.name] || 0) + 1;
+      });
+      var t = (added ? 'Added ' + added + (added ? ': ' + Object.keys(sumM).map(function (k) { return k + ' x ' + sumM[k]; }).join(', ') : '') + '. ' : '') + (bad.length ? 'Skipped: ' + bad.join(', ') : '');
+      say('m2', t || 'Nothing added.', added ? (bad.length ? 'warn' : 'ok') : 'bad');
+      renderCart();
+      return failed;
+    }).catch(function (e) { say('m2', 'Error: ' + e.message, 'bad'); return list; });
+  }
+  function groups() {
+    var g = {}, order = [];
+    cart.forEach(function (c) { if (viewOnly && c.tray !== activeTray) return; if (!g[c.pid]) { g[c.pid] = { pid: c.pid, name: c.name, cat: c.category, items: [] }; order.push(g[c.pid]); } g[c.pid].items.push(c); });
+    return order;
+  }
+  function renderCart() { viewOnly = true; try { renderCart0(); } finally { viewOnly = false; } renderTrays(); }
+  function renderCart0() {
+    var h = '';
+    groups().forEach(function (x) {
+      var p = money(prices[x.pid]);
+      h += '<div class="grp"><div class="gh"><div class="gn">' + esc(x.name) + (x.cat ? ' <span class="badge">' + esc(x.cat) + '</span>' : '') + ' <span class="badge b-info">' + x.items.length + ' pcs</span></div>' +
+        '<div><label style="margin-top:0">Price per piece</label><input class="gp" type="number" min="0" step="0.01" data-pid="' + x.pid + '" value="' + p + '"></div>' +
+        '<div class="gm"><small>Amount</small><b data-am="' + x.pid + '">' + tk(p * x.items.length) + '</b></div></div>' +
+        '<div class="chips">' + x.items.map(function (c) { return '<span class="chip">' + esc(c.label || c.code) + '<b data-rm="' + c.id + '" title="Remove">&times;</b></span>'; }).join('') + '</div></div>';
+    });
+    $('cart').innerHTML = h || '<div class="empty">No products yet. Scan or add above.</div>';
+    $('cnt').textContent = cart.length;
+    $('n1').disabled = false;
+    subtotal();
+  }
+  var TB = 'padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:700;color:#fff;';
+  function renderTrays() {
+    if (window.__ppRefresh) window.__ppRefresh(); var box = $('trays'); if (!box) return; var h = '';
+    trays.forEach(function (t) {
+      var n = cart.filter(function (c) { return c.tray === t.id; }).length, on = (t.id === activeTray);
+      h += '<button type="button" data-tr="' + t.id + '" style="' + TB + (on ? 'border:0;background:linear-gradient(135deg,#16a34a,#4ade80)' : 'border:1px solid #2a3550;background:#1a2236') + '">' + esc(t.name) + ' (' + n + ')</button>';
+    });
+    h += '<button type="button" data-tradd="1" title="New tray" style="' + TB + 'border:1px solid #2a3550;background:#10321f">+</button>';
+    h += '<button type="button" data-trren="1" title="Rename tray" style="' + TB + 'border:1px solid #2a3550;background:#1a2236">&#9998;</button>';
+    if (trays.length > 1) h += '<button type="button" data-trdel="1" title="Remove tray" style="' + TB + 'border:1px solid #2a3550;background:#3a1a22">&#128465;</button>';
+    box.innerHTML = h;
+  }
+  $('trays').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
+    var cur = trays.filter(function (t) { return t.id === activeTray; })[0];
+    if (b.getAttribute('data-tr')) { activeTray = Number(b.getAttribute('data-tr')); renderCart(); }
+    else if (b.getAttribute('data-tradd')) { traySeq++; trays.push({ id: traySeq, name: 'Tray ' + traySeq }); activeTray = traySeq; renderCart(); $('s2scan').focus(); }
+    else if (b.getAttribute('data-trren')) { var nm = window.prompt('Tray name', cur.name); if (nm && nm.trim()) { cur.name = nm.trim().slice(0, 30); renderTrays(); } }
+    else if (b.getAttribute('data-trdel')) {
+      var n = cart.filter(function (c) { return c.tray === activeTray; }).length;
+      if (n && !window.confirm('Remove this tray and its ' + n + ' products from the list?')) return;
+      cart = cart.filter(function (c) { return c.tray !== activeTray; });
+      trays = trays.filter(function (t) { return t.id !== activeTray; }); activeTray = trays[0].id; renderCart();
+    }
+  });
+  function subtotal() {
+    var s = 0; cart.forEach(function (c) { s += money(prices[c.pid]); });
+    $('csub').textContent = tk(s);
+  }
+  $('cart').addEventListener('input', function (e) {
+    var el = e.target; if (!el.getAttribute || !el.getAttribute('data-pid')) return;
+    var pid = el.getAttribute('data-pid'); prices[pid] = el.value === '' ? 0 : Number(el.value);
+    var n = cart.filter(function (c) { return String(c.pid) === pid; }).length;
+    var am = el.closest('.grp').querySelector('[data-am]'); if (am) am.textContent = tk(money(prices[pid]) * n);
+    subtotal();
+  });
+  $('cart').addEventListener('click', function (e) {
+    var id = e.target && e.target.getAttribute && e.target.getAttribute('data-rm'); if (!id) return;
+    cart = cart.filter(function (c) { return String(c.id) !== id; }); renderCart();
+  });
+  $('clr').onclick = function () {
+    if (!cart.length) return;
+    if (window.confirm('Remove all products from the list?')) { cart = []; try { localStorage.removeItem('optima_sell_draft'); } catch (e) {} say('m2', '', ''); renderCart(); }
+  };
+
+  /* ---- scan box (machine scanner) ---- */
+  $('s2scan').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    var c = this.value.trim(); this.value = '';
+    if (c) OptimaScan.emit(c, 'scanner');
+    this.focus();
+  });
+  $('s2scanbtn').onclick = function () { var i = $('s2scan'), c = i.value.trim(); i.value = ''; if (c) OptimaScan.emit(c, 'scanner'); i.focus(); };
+  OptimaScan.onScan = function (c, src) {
+    if (step !== 1) { OptimaScan.toast('Scan ignored. Go back to Step 1.', 'bad'); return; } if (src === 'camera' && camLocked) return;
+    addCodes([c]);
+    if (src === 'camera') { camLocked = true; try { OptimaScan.stopCamera(true); } catch (e) {} if (window.__ppCamDone) window.__ppCamDone(); } if (false) {
+      setTimeout(function () { if ($('pn-camera').classList.contains('on') && step === 1) OptimaScan.startCamera(); }, 1200);
+    }
+  };
+  try { OptimaScan.picker($('scpick'), 'sell'); } catch (e) {}
+  try { OptimaScan.mount($('cam')); } catch (e) {}
+
+  /* ---- paste / file / excel ---- */
+  function parseLines(txt) { return String(txt).replace(/^\ufeff/, '').split(/\r?\n/).map(function (x) { return x.split(',')[0].replace(/"/g, '').trim(); }).filter(Boolean); }
+  $('bulkgo').onclick = function () {
+    var b = this, ta = $('bulkcodes'), l = parseLines(ta.value);
+    if (!l.length) { say('m2', 'Paste some codes first.', 'bad'); return; }
+    b.disabled = true;
+    addCodes(l).then(function (failed) { ta.value = failed.join('\n'); b.disabled = false; });
+  };
+  $('s2file').addEventListener('change', function () {
+    var inp = this, f = inp.files[0]; if (!f) return;
+    var nm = f.name.toLowerCase(), rd = new FileReader();
+    if (/\.xlsx$/.test(nm)) {
+      say('m2', 'Reading Excel...', 'warn');
+      rd.onload = function () {
+        fetch('/api/sell2/xlsx-codes', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: rd.result })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (!j.ok) { say('m2', j.msg || 'Could not read the file.', 'bad'); return; } return addCodes(j.codes); })
+          .then(function () { inp.value = ''; })
+          .catch(function (e) { say('m2', 'Error: ' + e.message, 'bad'); });
+      };
+      rd.readAsArrayBuffer(f);
+    } else if (/\.(csv|txt)$/.test(nm)) {
+      rd.onload = function () { addCodes(parseLines(rd.result)).then(function () { inp.value = ''; }); };
+      rd.readAsText(f);
+    } else if (/\.xls$/.test(nm)) {
+    say('m2', 'Old .xls is not supported. Open it in Excel and Save As .xlsx.', 'bad');
+    } else {
+    say('m2', 'Please choose an .xlsx, .csv or .txt file.', 'bad');
+    }
+  });
+
+  /* ---- pick by hand ---- */
+  var mLoaded = false;
+  function mk(t, x, v) { var e = document.createElement(t); e.textContent = x; if (v !== undefined) e.value = v; return e; }
+  function fillUnits() {
+    var un = $('munit'); un.innerHTML = ''; $('madd').disabled = true;
+    var id = parseInt($('mprod').value, 10);
+    if (!id) { un.appendChild(mk('option', '-- choose a product first --', '')); return Promise.resolve(); }
+    return jget('/api/products/' + id + '/units').then(function (j) {
+      if (!j.ok) return;
+      if (!j.rows.length) { un.appendChild(mk('option', 'No unit in stock', '')); return; }
+      j.rows.forEach(function (u) { un.appendChild(mk('option', u.codes || ('item #' + u.id), u.first || '')); });
+      $('madd').disabled = false;
+    });
+  }
+  function fillProds() {
+    return jget('/api/products/list?category=' + encodeURIComponent($('mcat').value)).then(function (j) {
+      if (!j.ok) return;
+      var pr = $('mprod'); pr.innerHTML = ''; pr.appendChild(mk('option', '-- choose product --', ''));
+      j.rows.filter(function (p) { return p.in_stock > 0; }).forEach(function (p) { pr.appendChild(mk('option', (p.name + ' ' + (p.model || '')).trim() + '  (' + p.in_stock + ' in stock)', String(p.id))); });
+      return fillUnits();
+    });
+  }
+  function loadManual() {
+    if (mLoaded) return; mLoaded = true;
+    jget('/api/categories').then(function (j) {
+      if (!j.ok) return;
+      var cs = $('mcat'); cs.innerHTML = ''; cs.appendChild(mk('option', 'All types', ''));
+      j.rows.forEach(function (c) { cs.appendChild(mk('option', c.name, c.name)); });
+      return fillProds();
+    });
+  }
+  $('mcat').onchange = fillProds; $('mprod').onchange = fillUnits;
+  $('madd').onclick = function () { var c = $('munit').value; if (c) addCodes([c]).then(function () { fillProds(); }); };
+
+  /* ---- step buttons ---- */
+  $('n1').onclick = function () {
+    if (!cart.length) { setStep(2); return; }
+    var zero = [];
+    cart.forEach(function (c) { if (!(money(prices[c.pid]) > 0) && zero.indexOf(c.name) < 0) zero.push(c.name); });
+    if (zero.length && !window.confirm('Price is 0 for: ' + zero.join(', ') + '. Continue?')) return;
+    say('m2', '', ''); setStep(2);
+  };
+  $('b2').onclick = function () { setStep(1); };
+  $('n2').onclick = function () {
+    say('mc', '', ''); setStep(3);
+  };
+  $('b3').onclick = function () { setStep(2); };
+
+  /* ---- step 3 ---- */
+  function calc() {
+    var sub = 0; cart.forEach(function (c) { sub += money(prices[c.pid]); }); sub = money(sub);
+    var dv = Number($('dval').value) || 0, d = 0;
+    if (ptype === 'due') dv = 0; if (dv > 0) d = dtype === 'percent' ? sub * Math.min(dv, 100) / 100 : dv;
+    d = money(Math.min(Math.max(d, 0), sub));
+    var total = money(sub - d), paid = total;
+    if (ptype === 'due') { paid = 0; if (paid < 0) paid = 0; if (paid > total) paid = total; }
+    var due = money(total - paid);
+    var L = '';
+    groups().forEach(function (x) { var p = money(prices[x.pid]); L += '<div class="sr ln"><span>' + esc(x.name) + ' &times; ' + x.items.length + ' pcs @ Tk <input class="gp3" data-p3="' + x.pid + '" type="number" min="0" step="0.01" value="' + p + '" style="width:110px;padding:6px 8px;border-radius:8px;border:1px solid #2a3550;background:#0b1220;color:#fff"></span><b>' + tk(p * x.items.length) + '</b></div>'; });
+    $('sc_lines').innerHTML = L;
+    $('sc_name').textContent = custName(); $('go').disabled = !cart.length; if (!cart.length) $('sc_lines').innerHTML = '<div class="sr"><span>No products yet. Go back to step 1 and add.</span></div>';
+    $('sc_cnt').textContent = cart.length + ' pcs'; var multi = groups().length > 1; $('allp').style.display = multi ? '' : 'none'; $('allp_l').style.display = multi ? '' : 'none';
+    $('sc_sub').textContent = tk(sub); $('sc_disc').textContent = d > 0 ? '- ' + tk(d) : tk(0);
+    $('sc_total').textContent = tk(total); $('sc_paid').textContent = tk(paid); $('sc_due').textContent = tk(due);
+    return { sub: sub, d: d, total: total, paid: paid, due: due };
+  }
+  qa('[data-dt]').forEach(function (b) {
+    b.onclick = function () { dtype = b.getAttribute('data-dt'); qa('[data-dt]').forEach(function (x) { x.classList.toggle('on', x === b); }); calc(); };
+  });
+  qa('[data-q]').forEach(function (b) {
+    b.onclick = function () {
+      var q = Number(b.getAttribute('data-q'));
+      dtype = q ? 'percent' : 'amount';
+      qa('[data-dt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-dt') === dtype); });
+      $('dval').value = q ? q : ''; calc();
+    };
+  });
+  qa('[data-pt]').forEach(function (b) {
+    b.onclick = function () {
+      ptype = b.getAttribute('data-pt');
+      $('pt-cash').classList.toggle('on', ptype === 'cash'); $('pt-due').classList.toggle('on', ptype === 'due');
+      dueMode(); calc();
+    };
+  });
+  $('sc_lines').addEventListener('change', function (ev) { var el = ev.target; var pid = el && el.getAttribute && el.getAttribute('data-p3'); if (!pid) return; prices[pid] = el.value === '' ? 0 : Number(el.value); calc(); renderCart(); });
+  function dueMode() { var on = (ptype === 'due'); var r = $('dseg').parentNode; r.style.display = on ? 'none' : ''; if (r.previousElementSibling) r.previousElementSibling.style.display = on ? 'none' : ''; $('duebox').style.display = 'none'; }
+  $('dval').addEventListener('input', calc); $('paidnow').addEventListener('input', calc);
+  $('allp').addEventListener('input', function () { if (this.value === '') return; var v = Number(this.value); cart.forEach(function (c) { prices[c.pid] = v; }); calc(); renderCart(); });
+
+  $('go').onclick = function () {
+    if (busy) return;
+    var r = calc();
+    if (!cart.length) { say('m3', 'The list is empty.', 'bad'); return; }
+    if (!custName()) { say('m3', 'Customer name is required. Go back to step 2.', 'bad'); return; }
+    if (ptype === 'due' && !(r.total > 0)) { say('m3', 'Total is zero, a due sale needs an amount.', 'bad'); return; }
+    busy = true; var btn = this; btn.disabled = true; btn.textContent = 'Saving...';
+    jpost('/api/sell2/checkout', {
+      customer: { name: $('c_name').value, phone: $('c_phone').value, email: $('c_email').value, address: $('c_addr').value, note: $('c_note').value },
+      lines: cart.map(function (c) { return { code: c.code, price: money(prices[c.pid]) }; }),
+      discount: { type: dtype, value: ptype === 'due' ? 0 : (Number($('dval').value) || 0) },
+      paytype: ptype, paid: ptype === 'due' ? 0 : (Number($('paidnow').value) || 0)
+    }).then(function (j) {
+      busy = false; btn.disabled = false; btn.innerHTML = 'Confirm &amp; create invoice';
+      if (!j.ok) { say('m3', 'Not saved: ' + j.msg, 'bad'); return; }
+      try { window.__optimaSold = true; localStorage.removeItem('optima_sell_draft'); } catch (e) {}
+      for (var i = 1; i <= 3; i++) $('st' + i).className = 'card st';
+      $('prog').style.display = 'none';
+      var d = $('done');
+      d.innerHTML = '<div style="font-size:54px">&#9989;</div><h3>Sale saved</h3>' +
+        '<p>Invoice <b>' + esc(j.invoice_no) + '</b> &middot; ' + esc(j.customer) + ' &middot; ' + j.count + ' pcs</p>' +
+        '<p class="big">' + tk(j.total) + '</p>' +
+        '<p>' + (j.discount > 0 ? 'Discount ' + tk(j.discount) + ' &middot; ' : '') + (j.paytype === 'due' ? 'Paid ' + tk(j.paid) + ' &middot; Due ' + tk(j.due) + ' &middot; Customer owes in total ' + tk(j.balance) : 'Paid in cash') + '</p>' +
+        '<a class="lnk" href="' + esc(j.url) + '" target="_blank" rel="noopener">Open invoice</a>' +
+        '<button type="button" class="go" id="nextc">Next customer</button>';
+      d.className = 'card done on';
+      $('nextc').onclick = function () { location.reload(); };
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }).catch(function (e) {
+      busy = false; btn.disabled = false; btn.innerHTML = 'Confirm &amp; create invoice';
+      say('m3', 'Connection problem (' + e.message + '). Check Invoices before trying again so the sale is not entered twice.', 'bad');
+    });
+  };
+
+  renderCart();
+  setTimeout(function () { $('s2scan').focus(); }, 200);
+
+  /* ---- POPUP-CAMSCAN: Camera & Scanner machine ---- */
+  var camLocked = false, popOpen = false, popMode = 'cam';
+  var _say = say;
+  say = function (id, t, cls) {
+    _say(id, t, cls);
+    if (id === 'm2' && popOpen && $('pp_msg')) {
+      var pm = $('pp_msg'); pm.textContent = t || '';
+      pm.style.color = cls === 'bad' ? '#ff8a8a' : (cls === 'warn' ? '#ffd08a' : '#6ff0bb');
+      if (popMode === 'mac') setTimeout(function () { $('pp_scan').focus(); }, 40);
+    }
+  };
+  var PB = 'padding:10px 16px;border-radius:12px;cursor:pointer;font-weight:700;color:#fff;border:1px solid #2a3550;background:#1a2236;font-size:14px;';
+  var PBON = 'padding:10px 16px;border-radius:12px;cursor:pointer;font-weight:700;color:#fff;border:0;background:linear-gradient(135deg,#16a34a,#4ade80);font-size:14px;';
+  var IS2 = 'width:100%;padding:12px;margin:6px 0 4px;border-radius:10px;border:1px solid #2a3550;background:#0b1220;color:#fff;font-size:16px;box-sizing:border-box';
+  var pp = document.createElement('div');
+  pp.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99998;background:rgba(0,0,0,.7);align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
+  pp.innerHTML =
+    '<div style="background:#0f1626;border:1px solid #2a3550;border-radius:18px;padding:20px;width:100%;max-width:680px;color:#fff;margin:auto">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="margin:0;font-size:20px">Camera &amp; Scanner machine</h3><button type="button" id="pp_x" style="' + PB + '">&times;</button></div>' +
+    '<label>1. Which tray should the scans go to?</label>' +
+    '<div class="camrow"><select id="pp_tray"></select><button type="button" id="pp_newtray" style="' + PB + 'background:#10321f">+ New tray</button></div>' +
+    '<div id="pp_counts" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px"></div>' +
+    '<label>2. How do you want to scan?</label>' +
+    '<div style="display:flex;gap:8px;margin:6px 0 12px"><button type="button" id="pp_mcam"></button><button type="button" id="pp_mmac"></button></div>' +
+    '<div id="pp_camwrap"><div id="pp_camnote" class="hint" style="margin-bottom:8px"></div><div id="pp_camhost"></div></div>' +
+    '<div id="pp_macwrap" style="display:none">' +
+      '<div id="pp_nomac" style="display:none;padding:12px;border-radius:12px;border:1px dashed #ffd08a;color:#ffd08a;margin-bottom:10px">No scanner machine added yet.<div style="margin-top:8px"><button type="button" id="pp_addmac" style="' + PBON + '">+ Add scanner machine</button></div></div>' +
+      '<div id="pp_schost"></div>' +
+      '<label>Scan with the machine now. You can scan many items one after another.</label>' +
+      '<input id="pp_scan" autocomplete="off" placeholder="Scan here..." style="' + IS2 + '">' +
+    '</div>' +
+    '<div id="pp_msg" style="min-height:22px;margin:12px 0 4px;font-weight:600"></div>' +
+    '<div style="display:flex;justify-content:flex-end"><button type="button" id="pp_done" style="' + PBON + 'padding:12px 22px"></button></div></div>';
+  (document.querySelector('.s2') || document.body).appendChild(pp);
+  $('pp_camhost').appendChild($('cam'));
+  $('pp_schost').appendChild($('scpick'));
+  var dtl = document.querySelector('.s2 details.more'); if (dtl) dtl.style.display = 'none';
+  $('pp_mcam').innerHTML = '\uD83D\uDCF7 Camera';
+  $('pp_mmac').innerHTML = '\uD83D\uDD0C Scanner machine';
+  $('tl-camera').innerHTML = '\uD83D\uDCF7 Camera &amp; Scanner machine';
+  $('tl-camera').onclick = function () { openPop(popMode); };
+
+  window.__ppRefresh = function () {
+    var s = $('pp_tray'); if (!s) return;
+    s.innerHTML = ''; var ch = '';
+    trays.forEach(function (t) {
+      var n = cart.filter(function (c) { return c.tray === t.id; }).length;
+      var o = document.createElement('option'); o.value = String(t.id); o.textContent = t.name + ' (' + n + ' pcs)'; s.appendChild(o);
+      ch += '<span style="padding:4px 10px;border-radius:99px;font-size:13px;font-weight:700;background:' + (t.id === activeTray ? 'rgba(22,163,74,.35)' : 'rgba(255,255,255,.08)') + '">' + esc(t.name) + ': ' + n + '</span>';
+    });
+    s.value = String(activeTray);
+    $('pp_counts').innerHTML = ch;
+    $('pp_done').textContent = 'Done: ' + cart.length + ' pcs in ' + trays.length + ' tray' + (trays.length > 1 ? 's' : '');
+  };
+  function camCheck() {
+    var n = $('pp_camnote'), md = navigator.mediaDevices;
+    if (!window.isSecureContext || !md || !md.enumerateDevices) { n.textContent = 'Camera needs the secure https:// address (port 4016). Open this page from the Scanner page link, or use a scanner machine.'; n.style.color = '#ffd08a'; return; }
+    md.enumerateDevices().then(function (l) {
+      var has = l.some(function (d) { return d.kind === 'videoinput'; });
+      n.textContent = has ? 'Camera found. Press Start camera. It stops after every scan.' : 'No camera found on this device. Use a scanner machine instead.';
+      n.style.color = has ? '#6ff0bb' : '#ffd08a';
+    }).catch(function () {});
+  }
+  function macCheck() {
+    var list = ((window.OptimaScan && OptimaScan.scanners) || []).filter(function (x) { return x.enabled; });
+    $('pp_nomac').style.display = list.length ? 'none' : 'block';
+  }
+  function setMode(m) {
+    popMode = m;
+    $('pp_camwrap').style.display = m === 'cam' ? '' : 'none';
+    $('pp_macwrap').style.display = m === 'mac' ? '' : 'none';
+    $('pp_mcam').style.cssText = m === 'cam' ? PBON : PB;
+    $('pp_mmac').style.cssText = m === 'mac' ? PBON : PB;
+    if (m === 'mac') { try { OptimaScan.stopCamera(true); } catch (e) {} setTimeout(function () { $('pp_scan').focus(); }, 80); macCheck(); }
+    else camCheck();
+  }
+  function openPop(mode) { popOpen = true; pp.style.display = 'flex'; window.__ppRefresh(); setMode(mode || 'cam'); }
+  function closePop() { popOpen = false; pp.style.display = 'none'; try { OptimaScan.stopCamera(true); } catch (e) {} setTimeout(function () { $('s2scan').focus(); }, 60); }
+  window.__ppCamDone = function () {
+    var n = $('pp_camnote'); if (n) { n.textContent = 'Scanned. Camera stopped. Press Start camera for the next one.'; n.style.color = '#6ff0bb'; }
+  };
+  $('pp_x').onclick = closePop; $('pp_done').onclick = closePop;
+  $('pp_mcam').onclick = function () { setMode('cam'); };
+  $('pp_mmac').onclick = function () { setMode('mac'); };
+  $('pp_tray').onchange = function () { activeTray = Number(this.value); renderCart(); };
+  $('pp_newtray').onclick = function () { traySeq++; trays.push({ id: traySeq, name: 'Tray ' + traySeq }); activeTray = traySeq; renderCart(); };
+  $('camOn').addEventListener('click', function () { camLocked = false; });
+  $('pp_scan').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    var c = this.value.trim(); this.value = '';
+    if (c) OptimaScan.emit(c, 'scanner');
+    this.focus();
+  });
+  $('pp_addmac').onclick = function () {
+    try { sessionStorage.setItem('optima.sell.state', JSON.stringify({ t: Date.now(), reopen: 1, cart: cart, prices: prices, trays: trays, activeTray: activeTray, traySeq: traySeq })); } catch (e) {}
+    window.location.href = '/scanner';
+  };
+  window.addEventListener('optima-ready', macCheck);
+  try { var dv0 = JSON.parse(localStorage.getItem('optima_sell_draft') || 'null'); if (dv0 && dv0.t && (Date.now() - dv0.t) < 21600000 && Array.isArray(dv0.cart) && dv0.cart.length && !cart.length) { cart = dv0.cart; prices = dv0.prices || {}; trays = dv0.trays || trays; activeTray = dv0.activeTray || 1; traySeq = dv0.traySeq || 1; renderCart(); setTimeout(function () { say('m2', 'Your unsaved list was restored (' + cart.length + ' pcs).', 'ok'); }, 300); } } catch (e) {}
+  setInterval(function () { try { if (cart.length && !window.__optimaSold) localStorage.setItem('optima_sell_draft', JSON.stringify({ t: Date.now(), cart: cart, prices: prices, trays: trays, activeTray: activeTray, traySeq: traySeq })); } catch (e) {} }, 2000);
+  try {
+    var sv = sessionStorage.getItem('optima.sell.state');
+    if (sv) {
+      sessionStorage.removeItem('optima.sell.state');
+      var so = JSON.parse(sv);
+      if (so && so.t && (Date.now() - so.t) < 5400000 && Array.isArray(so.cart) && so.cart.length) {
+        cart = so.cart; prices = so.prices || {}; trays = so.trays || trays; activeTray = so.activeTray || 1; traySeq = so.traySeq || 1;
+        renderCart();
+        setTimeout(function () { say('m2', 'Your list was restored (' + cart.length + ' pcs).', 'ok'); if (so.reopen) openPop('mac'); }, 300);
+      }
+    }
+  } catch (e) {}
+})();
+</script>
+<%- include('partials/footer') %>

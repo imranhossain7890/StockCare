@@ -1,0 +1,18 @@
+<%- include('partials/header', {title:'Log'}) %>
+<h2>Activity log</h2>
+<p><a style="display:inline-block;padding:9px 16px;border-radius:99px;background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff;text-decoration:none;font-weight:600;font-size:14px" href="/log.csv?from=<%= from %>&to=<%= to %>&q=<%= encodeURIComponent(q) %>">Export to Excel</a></p>
+<form method="get" action="/log" class="card row">
+  <div><label>From</label><input type="date" name="from" value="<%= from %>"></div>
+  <div><label>To</label><input type="date" name="to" value="<%= to %>"></div>
+  <div><label>Search (code, product, customer, user)</label><input name="q" value="<%= q %>" autocomplete="off"></div>
+  <div><button>Filter</button></div>
+</form>
+<p class="hint">Showing <%= rows.length %> of <%= total %> entries, newest first. Times are the PC clock.</p>
+<table>
+<tr><th>Date &amp; time</th><th>User</th><th>Action</th><th>Details</th></tr>
+<% rows.forEach(r => { %>
+<tr><td style="white-space:nowrap"><%= r.at %></td><td><%= r.user || '-' %></td><td><b><%= r.action %></b></td><td><%= r.detail %></td></tr>
+<% }) %>
+<% if (!rows.length) { %><tr><td colspan="4">No log entries yet.</td></tr><% } %>
+</table>
+<%- include('partials/footer') %>

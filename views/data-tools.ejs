@@ -1,0 +1,45 @@
+<%- include('partials/header', {title:'Data tools'}) %>
+<% const can = k => user.perms.includes(k); %>
+<h2>Export and import data</h2>
+<% if (can('export')) { %>
+<div class="card">
+  <h3>Export (opens in Excel)</h3>
+  <p><a href="/export/inventory.csv">Inventory</a> &nbsp;|&nbsp; <a href="/export/sales.csv">Sales</a> &nbsp;|&nbsp; <a href="/export/products.csv">Products</a> &nbsp;|&nbsp; <a href="/export/customers.csv">Customers</a></p>
+</div>
+<% } %>
+<% if (can('import')) { %>
+<div class="card">
+  <h3>Import</h3>
+  <p class="hint">Save your Excel sheet as CSV (File, Save As, CSV UTF-8). Click <b>Check file</b> first: it shows problems and saves nothing. <b>Import now</b> makes an automatic backup first.</p>
+  <label>What are you importing?</label>
+  <select id="kind"><option value="stock">Stock In: one row per device, with its codes</option><option value="products">Products only (name, prices, warranty)</option></select>
+  <p><a href="/import/template-stock.csv">Template: stock</a> &nbsp;|&nbsp; <a href="/import/template-products.csv">Template: products</a></p>
+  <label>CSV file</label><input type="file" id="file" accept=".csv,text/csv">
+  <div class="row" style="margin-top:10px"><div><button id="chk" type="button">Check file</button></div><div><button id="go" type="button" class="gray" disabled>Import now</button></div></div>
+  <div id="out" style="margin-top:12px;white-space:pre-wrap"></div>
+</div>
+<script>
+const out = document.getElementById('out'), go = document.getElementById('go');
+let text = '';
+async function run(commit) {
+  const f = document.getElementById('file').files[0];
+  if (!f) { out.textContent = 'Choose a CSV file first.'; return; }
+  text = await f.text();
+  out.textContent = 'Working...'; go.disabled = true;
+  try {
+    const r = await fetch('/import/' + document.getElementById('kind').value + '?commit=' + (commit ? 1 : 0), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text });
+    const j = await r.json();
+    let m = j.msg ? j.msg + '\n' : '';
+    if (j.total != null) m += 'Rows in file: ' + j.total + '\nValid: ' + j.valid + '\n';
+    if (j.committed) m += 'DONE. New products: ' + j.created + ', updated: ' + j.updated + (j.devices ? ', devices added: ' + j.devices : '') + '\nA backup was saved in the data\\backups folder.\n';
+    if (j.errors && j.errors.length) m += '\nProblems (these rows are skipped):\n' + j.errors.join('\n') + (j.moreErrors ? '\n...and ' + j.moreErrors + ' more' : '') + '\n';
+    out.textContent = m;
+    go.disabled = !(j.ok && !j.committed && j.valid > 0);
+  } catch (e) { out.textContent = 'Failed: ' + e.message; }
+}
+document.getElementById('chk').onclick = () => run(false);
+go.onclick = () => { if (confirm('Import the valid rows now?')) run(true); };
+document.getElementById('file').onchange = () => { go.disabled = true; out.textContent = ''; };
+</script>
+<% } %>
+<%- include('partials/footer') %>

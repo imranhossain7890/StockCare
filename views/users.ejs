@@ -1,0 +1,66 @@
+<%- include('partials/header', {title:'Users'}) %>
+<%
+const accLabel = u => /^(admin|superadmin)$/i.test(u.role) ? 'Full access' : (u.custom_perms === 'ALL' ? 'Full access' : (u.custom_perms ? 'Custom (' + u.custom_perms.split(',').length + ')' : 'By role'));
+const accCls = u => (/^(admin|superadmin)$/i.test(u.role) || u.custom_perms === 'ALL') ? 'b-ok' : (u.custom_perms ? 'b-info' : '');
+%>
+<h2>Users</h2>
+<% if (msg) { %><div class="box info"><%= msg %></div><% } %>
+<table>
+<tr><th>User</th><th>Role</th><th>Access</th><th>Status</th><th>Created</th><th></th></tr>
+<% users.forEach(u => {
+  const locked = /^(admin|superadmin)$/i.test(u.role) && !user.superadmin && u.id !== user.id; /* OPT-ADMINISO */
+  const isA = /^(admin|superadmin)$/i.test(u.role);
+  const mode = u.custom_perms === 'ALL' ? 'full' : (u.custom_perms ? 'custom' : 'role');
+  const cur = (u.custom_perms && u.custom_perms !== 'ALL') ? u.custom_perms.split(',') : (u.custom_perms === 'ALL' ? perms.map(p => p[0]) : (rolePerms[String(u.role).toLowerCase()] || []));
+%>
+<tr>
+  <td><b><%= u.username %></b><% if (u.id === user.id) { %> <span class="badge b-info">you</span><% } %></td>
+  <td>
+    <% if (locked || u.id === user.id) { %><span class="badge"><%= u.role %></span>
+    <% } else { %>
+      <form method="post" action="/users/<%= u.id %>/role" class="acts"><select name="role" style="width:auto;padding:7px 10px"><% roleOpts.forEach(r => { %><option <%= r.toLowerCase() === String(u.role).toLowerCase() ? 'selected' : '' %>><%= r %></option><% }) %></select><button class="sm gray">Set</button></form>
+    <% } %>
+  </td>
+  <td><span class="badge <%= accCls(u) %>"><%= accLabel(u) %></span></td>
+  <td><span class="badge <%= u.active ? 'b-ok' : 'b-off' %>"><%= u.active ? 'Active' : 'Disabled' %></span></td>
+  <td><%= (u.created_at || '').slice(0, 10) %></td>
+  <td><% if (!locked) { %><div class="acts">
+    <form method="post" action="/users/<%= u.id %>/password" class="acts"><input name="password" type="password" placeholder="New password" minlength="6" required style="width:150px;padding:7px 10px"><button class="sm">Reset</button></form>
+    <% if (u.id !== user.id) { %>
+      <form method="post" action="/users/<%= u.id %>/toggle"><button class="sm gray"><%= u.active ? 'Disable' : 'Enable' %></button></form>
+      <form method="post" action="/users/<%= u.id %>/delete" onsubmit="return confirm('Delete this user?')"><button class="sm red">Delete</button></form>
+    <% } %>
+  </div><% } else { %><span class="hint">Protected admin account</span><% } %></td>
+</tr>
+<% if (!locked && !isA) { %>
+<tr><td colspan="6">
+  <details><summary>Set access for <%= u.username %></summary>
+    <form method="post" action="/users/<%= u.id %>/access">
+      <label class="chk"><input type="radio" name="mode" value="role" <%= mode === 'role' ? 'checked' : '' %>> Follow role (<%= u.role %>)</label>
+      <label class="chk"><input type="radio" name="mode" value="full" <%= mode === 'full' ? 'checked' : '' %>> Full access (everything)</label>
+      <label class="chk"><input type="radio" name="mode" value="custom" <%= mode === 'custom' ? 'checked' : '' %>> Custom (tick below)</label>
+      <div style="margin:8px 0 4px 26px">
+        <% perms.forEach(p => { %><label class="chk"><input type="checkbox" name="perm" value="<%= p[0] %>" <%= cur.includes(p[0]) ? 'checked' : '' %>> <%= p[1] %></label><% }) %>
+        <button type="button" class="sm gray" onclick="this.closest('form').querySelectorAll('input[type=checkbox]').forEach(c => c.checked = true)">Tick all</button>
+        <button type="button" class="sm gray" onclick="this.closest('form').querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false)">Clear</button>
+      </div>
+      <button class="sm">Save access</button>
+    </form>
+  </details>
+</td></tr>
+<% } %>
+<% }) %>
+</table>
+<div class="card">
+  <h3>Add a user</h3>
+  <form method="post" action="/users/add">
+    <div class="row">
+      <div><label>Username</label><input name="username" required></div>
+      <div><label>Password (6+ characters)</label><input name="password" type="password" minlength="6" required></div>
+      <div><label>Role</label><select name="role"><% roleOpts.forEach(r => { %><option <%= r === 'Staff' ? 'selected' : '' %>><%= r %></option><% }) %></select></div>
+    </div>
+    <button>Add user</button>
+  </form>
+  <p class="hint">After adding, open "Set access" under the user to give Full access or choose exact options. Role templates are on the Roles page.</p>
+</div>
+<%- include('partials/footer') %>

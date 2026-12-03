@@ -1,0 +1,69 @@
+<%- include('partials/header', {title:'SRM'}) %>
+<% const can = k => user.perms.includes(k); %>
+<h2>SRM - Customer relations</h2>
+<%- include('partials/srmtabs', {tab:'customers'}) %>
+<% if (msg) { %><div class="box info"><%= msg %></div><% } %>
+<div class="cards">
+  <div class="card"><small>Customers</small><b><%= s.customers %></b></div>
+  <div class="card"><small>Open complaints</small><b><%= s.open_c %></b></div>
+  <div class="card"><small>All complaints</small><b><%= s.all_c %></b></div>
+  <div class="card"><small>Avg rating (<%= s.fb %> reviews)</small><b><%= s.rating == null ? '-' : s.rating %></b></div>
+</div>
+<form method="get" action="/srm" class="card row">
+  <div><label>Search (ID like C-0002, name, phone, email, company)</label><input name="q" value="<%= q %>"></div>
+  <div><button>Search</button></div>
+</form>
+<% if (can('srm_edit')) { %>
+<details class="card"><summary>+ Add a customer</summary>
+  <form method="post" action="/srm/customers/add">
+    <div class="row">
+      <div><label>Name</label><input name="name" required></div>
+      <div><label>Phone</label><input name="phone"></div>
+      <div><label>Email</label><input name="email" type="email"></div>
+    </div>
+    <div class="row">
+      <div><label>Company (optional)</label><input name="company"></div>
+      <div><label>Customer type</label><select name="type"><option>Retail</option><option>Wholesale</option><option>Corporate</option><option>ISP / Reseller</option></select></div>
+    </div>
+    <label>Address</label><input name="address">
+    <button>Save customer</button>
+  </form>
+</details>
+<% } %>
+<table>
+<tr><th>ID</th><th>Customer</th><th>Phone</th><th>Company</th><th>Type</th><th>Products</th><th>Open complaints</th><th>Rating</th><th>Added</th></tr>
+<% rows.forEach(r => { %>
+<tr>
+  <td class="mono">C-<%= String(r.id).padStart(4, '0') %></td><td><a href="/srm/customers/<%= r.id %>"><b><%= r.name %></b></a></td>
+  <td><%= r.phone %></td><td><%= r.company %></td><td><%= r.type %></td>
+  <td><%= r.products %></td>
+  <td><% if (r.open_c) { %><span class="badge b-off"><%= r.open_c %></span><% } else { %>-<% } %></td>
+  <td><%= r.rating == null ? '-' : r.rating %></td>
+  <td><%= (r.created_at || '').slice(0, 10) %></td>
+</tr>
+<% }) %>
+<% if (!rows.length) { %><tr><td colspan="9">No customers yet.</td></tr><% } %>
+</table>
+<script>/* OPT-SRMDUE */
+(function () {
+  var tab = document.querySelector('table'); if (!tab) return;
+  function tk(n) { return 'Tk ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  fetch('/api/dues/list', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.ok) return;
+    var due = {}; j.rows.forEach(function (r) { due[r.id] = r.due; });
+    var trs = tab.querySelectorAll('tr');
+    Array.prototype.forEach.call(trs, function (tr, i) {
+      var a = tr.querySelector('a[href^="/srm/customers/"]');
+      if (i === 0) { var th = document.createElement('th'); th.textContent = 'Due'; tr.appendChild(th); return; }
+      if (!a) { var cs = tr.querySelector('td[colspan]'); if (cs) cs.colSpan = (parseInt(cs.colSpan, 10) || 1) + 1; return; }
+      var m = a.getAttribute('href').match(/\/srm\/customers\/(\d+)/); var id = m ? parseInt(m[1], 10) : 0;
+      var d = due[id] || 0, td = document.createElement('td');
+      td.style.fontWeight = '700';
+      if (d > 0.004) { td.textContent = tk(d); td.style.color = '#ff8a96'; } else { td.textContent = 'Paid'; td.style.color = '#34e0a1'; }
+      tr.appendChild(td);
+    });
+  }).catch(function () {});
+})();
+</script>
+<script src="/custpop.js"></script><!-- OPT-CUSTPOP -->
+<%- include('partials/footer') %>
