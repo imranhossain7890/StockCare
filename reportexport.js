@@ -20,7 +20,7 @@ function sheetsFor(S, user, year, month) {
   const t = k => D[k].totals;
   const summary = { name: 'Summary', rows: [
     ['Item', 'Value'],
-    ['Report', 'OptimaSN'], ['Period', from + ' to ' + to], ['Currency', 'Tk'],
+    ['Report', 'StockCare'], ['Period', from + ' to ' + to], ['Currency', 'Tk'],
     ['Sales amount', t('sales').a], ['Profit', t('sales').b], ['Devices sold', t('sales').c],
     ['Stock added (at cost)', t('stockin').a], ['Devices added', t('stockin').b],
     ['Customer due added', t('due').a], ['Collected from customers', t('due').b], ['Customers owe at end', t('due').c], ['Customers with due at end', t('dcust').a],
@@ -48,7 +48,7 @@ module.exports = function (app) {
     try {
       const buf = X.build(sheetsFor(S, req.user, y, m));
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.setHeader('Content-Disposition', 'attachment; filename="OptimaSN-report-' + y + (m ? '-' + p2(m) : '') + '.xlsx"');
+      res.setHeader('Content-Disposition', 'attachment; filename="StockCare-report-' + y + (m ? '-' + p2(m) : '') + '.xlsx"');
       res.end(buf);
     } catch (e) { res.status(403).json({ ok: false, msg: String((e && e.message) || e) }); }
   });
