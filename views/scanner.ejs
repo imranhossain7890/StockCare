@@ -80,7 +80,7 @@
 <div class="card">
   <h3>Camera scanner (phone camera, tablet, PC webcam)</h3>
   <p>On a phone (same WiFi as this PC) open one of these addresses. Use the one starting with the same numbers as your WiFi, usually 192.168...</p>
-  <% ips.forEach((ip, i) => { %><div class="qrbox"><% if (typeof qrs !== "undefined" && qrs[i]) { %><img src="<%= qrs[i] %>" alt="QR"><% } %><div><div class="big mono">https://<%= ip %>:<%= httpsPort %></div><div class="hint">Scan this QR with the phone camera app to open OptimaSN, log in, then use Stock In or Sell.</div></div></div><% }) %>
+  <% ips.forEach((ip, i) => { %><div class="qrbox"><% if (typeof qrs !== "undefined" && qrs[i]) { %><img src="<%= qrs[i] %>" alt="QR"><% } %><div><div class="big mono">https://<%= ip %>:<%= httpsPort %></div><div class="hint">Scan this QR with the phone camera app to open StockCare, log in, then use Stock In or Sell.</div></div></div><% }) %>
   <p class="hint">The first time, the phone shows a certificate warning: tap Advanced, then Continue. The camera only works on this https address. The phone can then Stock In, Sell and Check.</p>
   <div id="cam"></div>
 </div>
