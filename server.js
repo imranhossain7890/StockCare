@@ -252,7 +252,7 @@ app.post('/scanners/save', (req, res) => {
 app.post('/scanners/:id/toggle', (req, res) => { db.prepare('UPDATE scanners SET enabled=1-enabled WHERE id=?').run(req.params.id); res.redirect('/scanner'); });
 app.post('/scanners/:id/delete', (req, res) => { db.prepare('DELETE FROM scanners WHERE id=?').run(req.params.id); res.redirect('/scanner'); });
 
-app.listen(PORT, () => console.log('StockCare running on http://localhost:' + PORT));
+app.listen(PORT, () => console.log('OptimaSN running on http://localhost:' + PORT));
 
 try {
   const fs = require('fs');
@@ -264,12 +264,12 @@ try {
   if (!fs.existsSync(kf) || !fs.existsSync(cf)) {
     const alt = [{ type: 2, value: 'localhost' }, { type: 7, ip: '127.0.0.1' }];
     lanIps().forEach(ip => alt.push({ type: 7, ip }));
-    const p = selfsigned.generate([{ name: 'commonName', value: 'StockCare' }], { days: 3650, keySize: 2048, algorithm: 'sha256', extensions: [{ name: 'subjectAltName', altNames: alt }] });
+    const p = selfsigned.generate([{ name: 'commonName', value: 'OptimaSN' }], { days: 3650, keySize: 2048, algorithm: 'sha256', extensions: [{ name: 'subjectAltName', altNames: alt }] });
     fs.writeFileSync(kf, p.private);
     fs.writeFileSync(cf, p.cert);
   }
   https.createServer({ key: fs.readFileSync(kf), cert: fs.readFileSync(cf) }, app)
-    .listen(HTTPS_PORT, () => console.log('StockCare HTTPS (phone camera) on port ' + HTTPS_PORT));
+    .listen(HTTPS_PORT, () => console.log('OptimaSN HTTPS (phone camera) on port ' + HTTPS_PORT));
 } catch (e) { console.log('HTTPS not started: ' + e.message); }
 // ---------- EXTRA_PORTS: plain http://PC-IP and https://PC-IP ----------
 try {

@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFile } = require('child_process');
 const db = require('./db');
 const ROOT = path.resolve(__dirname);
-const WORK = path.join(process.env.ProgramData || 'C:\\ProgramData', 'StockCare-Migrator');
+const WORK = path.join(process.env.ProgramData || 'C:\\ProgramData', 'OptimaSN-Migrator');
 const RESULT = path.join(ROOT, 'data', 'migrate-result.json');
 const MB = 1048576;
 let launching = false;
@@ -72,21 +72,21 @@ function inject(html) {
   if (/<\/main>/i.test(html)) return html.replace(/<\/main>(?![\s\S]*<\/main>)/i, () => CARD + '</main>');
   return html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => CARD + '</body>');
 }
-const PAGE = String.raw`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Migrate - StockCare</title><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/style.css">
+const PAGE = String.raw`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Migrate - OptimaSN</title><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/style.css">
 <style>.ovb{width:min(520px,92vw);background:#16264a;border-radius:16px;padding:28px}.ovb p{color:#b8c4e0;margin:6px 0}.bar{height:16px;background:#243660;border-radius:9px;overflow:hidden;margin:16px 0 8px}.fl{height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#22d3ee);transition:width .6s}</style></head>
 <body><div style="max-width:780px;margin:22px auto;padding:0 14px 60px">
 <p><a href="/system">&larr; Back to System</a></p>
-<h2 style="margin:6px 0 4px">Move StockCare to another drive</h2>
+<h2 style="margin:6px 0 4px">Move OptimaSN to another drive</h2>
 <p class="hint">Copies the whole app (program, database, settings, logos, scheduled tasks) to a new drive and starts it from there. The old folder is kept untouched.</p>
 <div class="card" id="info">Loading...</div>
 <div class="card" id="frm" style="display:none">
 <h3>1. Choose the new drive</h3><div id="dl"></div>
 <div id="bk" style="display:none;margin-top:10px"><label><input type="checkbox" id="mb"> Also move the backup folder (<span id="bkp"></span>)</label><p class="hint">Recommended OFF: backups on a different disk than the app protect you if one disk fails.</p></div>
-<h3 style="margin-top:16px">2. Folder (optional)</h3><input type="text" id="fd" placeholder="Empty = StockCare directly on the drive. Example: Apps"><p class="hint">Type a folder path on the new drive, without the drive letter. The app goes into a folder named StockCare inside it. The folder is created if it does not exist.</p><h3 style="margin-top:16px">3. Confirm</h3><label>Your admin password</label><input type="password" id="pw" autocomplete="current-password">
+<h3 style="margin-top:16px">2. Folder (optional)</h3><input type="text" id="fd" placeholder="Empty = OptimaSN directly on the drive. Example: Apps"><p class="hint">Type a folder path on the new drive, without the drive letter. The app goes into a folder named OptimaSN inside it. The folder is created if it does not exist.</p><h3 style="margin-top:16px">3. Confirm</h3><label>Your admin password</label><input type="password" id="pw" autocomplete="current-password">
 <button id="go" disabled style="width:100%;margin-top:10px">Start migration</button><div id="er" class="box bad" style="display:none;margin-top:10px"></div></div>
 </div>
 <div id="ov" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#0f1b33;color:#fff;z-index:99;align-items:center;justify-content:center"><div class="ovb">
-<h2 id="t" style="margin:0 0 6px">Moving StockCare to the new drive</h2><p>Keep this page open. Do not turn off the computer.</p>
+<h2 id="t" style="margin:0 0 6px">Moving OptimaSN to the new drive</h2><p>Keep this page open. Do not turn off the computer.</p>
 <div id="pc" style="font-size:38px;font-weight:700">0%</div><div class="bar"><div class="fl" id="f"></div></div><p id="m">Preparing...</p><p id="d"></p></div></div>
 <script>
 var $=function(i){return document.getElementById(i)};
@@ -128,7 +128,7 @@ $('go').onclick=function(){
  var er=$('er');er.style.display='none';
  if(!chosen)return;
  if(!$('pw').value){er.textContent='Enter your admin password.';er.style.display='block';return}
- if(!confirm('Move StockCare to drive '+chosen+': ?\n\nThe app pauses while files are copied. Nobody can use it until it finishes. Keep this page open.'))return;
+ if(!confirm('Move OptimaSN to drive '+chosen+': ?\n\nThe app pauses while files are copied. Nobody can use it until it finishes. Keep this page open.'))return;
  $('go').disabled=true;
  fetch('/api/migrate/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({drive:chosen,password:$('pw').value,moveBackups:$('mb').checked,folder:$('fd').value})}).then(function(r){return r.json()}).then(function(j){
   if(!j.ok){er.textContent=j.msg||'Failed';er.style.display='block';$('go').disabled=false;return}
@@ -173,7 +173,7 @@ module.exports = function (app) {
       if (d.l.slice(0, 1).toUpperCase() === cur) reason = 'current drive';
       else if (!/^(NTFS|ReFS)$/i.test(d.fs || '')) reason = 'not NTFS (' + (d.fs || 'unknown') + ')';
       else if (d.free < need) reason = 'not enough free space';
-      else if (nonEmpty(d.l + '\\StockCare')) reason = d.l + '\\StockCare already exists';
+      else if (nonEmpty(d.l + '\\OptimaSN')) reason = d.l + '\\OptimaSN already exists';
       return { l: d.l, n: d.n, fs: d.fs, size: d.size, free: d.free, reason };
     });
     res.json({ ok: true, root: ROOT, sizeBytes: size.bytes, files: size.files, curDrive: cur, drives: out, backup: { path: bk, exists: bkx, bytes: bks.bytes }, last: lastResult() });
@@ -207,7 +207,7 @@ module.exports = function (app) {
         if (/^(windows|program files|program files \(x86\)|programdata|users|\$recycle\.bin|system volume information)$/i.test(segs[0])) return fail('Please choose another folder. That one is a system folder.');
       }
       const base = L + ':\\' + (sub ? sub + '\\' : '');
-      const to = base + 'StockCare', bto = base + 'Optima SN backup';
+      const to = base + 'OptimaSN', bto = base + 'Optima SN backup';
       if (nonEmpty(to)) return fail(to + ' already exists. Delete or rename it first.');
       if (moveBk && nonEmpty(bto)) return fail(bto + ' already exists. Delete or rename it first.');
       const job = { from: ROOT, to, moveBackups: moveBk, backupFrom: bk, backupTo: bto, by: req.user.username, at: new Date().toISOString() };

@@ -5,10 +5,10 @@ const { pipeline } = require('stream/promises');
 const crypto = require('crypto');
 const db = require('./db');
 
-const REPO = 'imranhossain7890/StockCare';
+const REPO = 'SINOBI-Melloflex/Optima-SN';
 const HTTP_PORT = 4015;
 const BK = process.env.OPTIMASN_BACKUP || path.join(__dirname, 'data', 'backups');
-const UPD_DIR = path.join(process.env.ProgramData || 'C:\\ProgramData', 'StockCare-Update');
+const UPD_DIR = path.join(process.env.ProgramData || 'C:\\ProgramData', 'OptimaSN-Update');
 let busy = false;
 
 function version() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version; } catch (e) { return '0.0.0'; } }
@@ -45,12 +45,12 @@ function configured() { return REPO.indexOf('/') > 0 && REPO.indexOf('__') !== 0
 async function latest() {
   if (!configured()) throw new Error('The update source is not set up yet. Please contact your supplier.');
   const r = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', {
-    headers: { 'User-Agent': 'StockCare-Updater', 'Accept': 'application/vnd.github+json' }, signal: AbortSignal.timeout(20000)
+    headers: { 'User-Agent': 'OptimaSN-Updater', 'Accept': 'application/vnd.github+json' }, signal: AbortSignal.timeout(20000)
   });
   if (r.status === 404) throw new Error('No update has been published yet.');
   if (!r.ok) throw new Error('The update server answered with code ' + r.status + '.');
   const j = await r.json();
-  const a = (j.assets || []).find(x => /^StockCare-Setup.*\.exe$/i.test(x.name));
+  const a = (j.assets || []).find(x => /^OptimaSN-Setup-.*\.exe$/i.test(x.name));
   return { tag: String(j.tag_name || ''), url: a ? a.browser_download_url : '', digest: a && a.digest ? String(a.digest) : '' };
 }
 function run(exe, args) {
@@ -112,7 +112,7 @@ module.exports = function (app) {
       if (!newer(L.tag, version())) return res.json({ ok: false, msg: 'You already have the latest version.' });
       if (!L.url || L.url.indexOf('https://github.com/' + REPO + '/releases/download/') !== 0) return res.json({ ok: false, msg: 'The update file was not found.' });
       fs.mkdirSync(UPD_DIR, { recursive: true });
-      const file = path.join(UPD_DIR, 'StockCare-Setup-update.exe');
+      const file = path.join(UPD_DIR, 'OptimaSN-Setup-update.exe');
       const r = await fetch(L.url, { redirect: 'follow', signal: AbortSignal.timeout(20 * 60 * 1000) });
       if (!r.ok) return res.json({ ok: false, msg: 'Download failed (code ' + r.status + ').' });
       await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(file));
@@ -121,9 +121,9 @@ module.exports = function (app) {
         if (h.toLowerCase() !== L.digest.slice(7).toLowerCase()) { fs.unlinkSync(file); return res.json({ ok: false, msg: 'The downloaded file is damaged. Nothing was changed. Please try again.' }); }
       }
       const cmd = path.join(UPD_DIR, 'run-update.cmd');
-      fs.writeFileSync(cmd, '@echo off\r\n"' + file + '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART\r\nschtasks /Delete /TN StockCare-Update /F\r\ndel "' + file + '"\r\n');
-      await run('schtasks', ['/Create', '/TN', 'StockCare-Update', '/TR', cmd, '/SC', 'ONCE', '/ST', '00:00', '/RU', 'SYSTEM', '/RL', 'HIGHEST', '/F']);
-      const g = await run('schtasks', ['/Run', '/TN', 'StockCare-Update']);
+      fs.writeFileSync(cmd, '@echo off\r\n"' + file + '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART\r\nschtasks /Delete /TN OptimaSN-Update /F\r\ndel "' + file + '"\r\n');
+      await run('schtasks', ['/Create', '/TN', 'OptimaSN-Update', '/TR', cmd, '/SC', 'ONCE', '/ST', '00:00', '/RU', 'SYSTEM', '/RL', 'HIGHEST', '/F']);
+      const g = await run('schtasks', ['/Run', '/TN', 'OptimaSN-Update']);
       if (!g.ok) return res.json({ ok: false, msg: 'Could not start the update: ' + g.text.trim() });
       res.json({ ok: true, msg: 'Update downloaded and started. Your data is not touched.' });
     } catch (e) {
